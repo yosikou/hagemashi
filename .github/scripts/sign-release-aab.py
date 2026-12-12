@@ -1,4 +1,4 @@
-"""Sign only the explicitly built test-ad release; all secret input travels through env/stdin."""
+"""Sign the validated release AAB using the Play upload key."""
 import os
 from pathlib import Path
 import subprocess
