@@ -1,4 +1,4 @@
-"""Validate release structure, identity, API, test ads and optional upload-key signature."""
+"""Validate release structure, identity, API, ads and optional upload-key signature."""
 import argparse
 import hashlib
 import importlib.util
@@ -43,8 +43,16 @@ def verify(args):
     application = manifest.find("application")
     if application is None or application.attrib.get(ANDROID + "debuggable", "false") != "false":
         raise ValueError("Release is debuggable")
-    PHASE = "TEST_ADS"
-    ad.inspect(path, "test")
+    PHASE = "ADS"
+    ads = ad.inspect(path, args.ads)
+    for key, expected in {
+        "com.google.android.gms.ads.APPLICATION_ID": ads["applicationId"],
+        "com.yosikou.hagemashi.ads.BANNER_UNIT_ID": ads["bannerUnitId"],
+    }.items():
+        actual = [entry.get(ANDROID + "value") for entry in application.findall("meta-data")
+                  if entry.get(ANDROID + "name") == key]
+        if actual != [expected]:
+            raise ValueError("Unexpected ad manifest metadata")
     PHASE = "PAYLOAD_AND_COMPONENTS"
     libraries = []
     with zipfile.ZipFile(path) as z:
@@ -88,8 +96,9 @@ def verify(args):
                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         if result.returncode:
             raise ValueError("Upload signature rejected")
-    report = {"file": path.name, **info, "applicationId": "com.yosikou.hagemashi", "ads": "test",
-              "admobApplicationId": ad.DEMO_APP, "bannerUnitId": ad.DEMO_UNIT,
+    report = {"file": path.name, **info, "applicationId": "com.yosikou.hagemashi", "ads": ads["mode"],
+              "admobApplicationId": ads["applicationId"], "bannerUnitId": ads["bannerUnitId"],
+              "privacyGate": ads["privacyGate"],
               "sha256": hashlib.sha256(path.read_bytes()).hexdigest(), "bundletoolVersion": "1.18.3",
               "bundleStructureValidated": True, "requiredComponentsPresent": True,
               "aligned64BitNativeLibraries": libraries, "uploadSignatureVerified": bool(args.certificate),
@@ -104,6 +113,7 @@ if __name__ == "__main__":
     p.add_argument("--version-code", type=int, required=True)
     p.add_argument("--version-name", required=True)
     p.add_argument("--commit", required=True)
+    p.add_argument("--ads", choices=("test", "production"), required=True)
     p.add_argument("--certificate")
     p.add_argument("--report", required=True)
     args = p.parse_args()
@@ -111,4 +121,4 @@ if __name__ == "__main__":
         verify(args)
     except Exception:
         # No certificate, payload, secret or arbitrary tool exception is printed on failure.
-        sys.exit("Closed-test AAB verification failed at fixed stage: " + PHASE)
+        sys.exit("Release AAB verification failed at fixed stage: " + PHASE)

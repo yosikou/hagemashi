@@ -105,3 +105,11 @@ Actionsの `release-off-static-inspection`、`release-test-static-inspection`、
 - 所有者の公開用署名・Play提出設定、Google Playの公開操作。
 - 公開後のAdMobへのストア紐付け、ストア掲載の開発者ウェブサイトとapp-ads.txtの到達・内容確認（[公式手順](https://support.google.com/admob/answer/9363762)、[検出の仕組み](https://support.google.com/admob/answer/9776740)）。ドメインや管理権限はこの作業で推測しません。
 - AdMobのアプリ確認／審査・配信制限・アプリの準備状況の確認。ID組み込み成功は審査完了・配信開始を意味しません。
+
+## Google Play 更新用の署名済みAAB
+
+`Play signed AAB` の `ads=production` で、登録済みの Play アップロード鍵を使って署名します。Actions の `hagemashi-production-signed-aab` を展開し、`hagemashi-production.aab` を提出します。検査レポート `aab-verification.json` に `ads: production`、`privacyGate: UMP`、`uploadSignatureVerified: true` と版番号が記録されます。
+
+最初の候補版は `release/admob-production` ブランチの push で `versionCode=3`、`versionName=1.0.2` を使います。Play Console の全トラックで既に使用した最大の versionCode を確認し、3以上なら手動実行時にそれを上回る値と表示バージョンを指定します。クローズドテスト用は `ads=test` を選択します。
+
+製品版への更新では、Play Console の「製品版」で新しいリリースを作成して署名済みAABを提出します。広告配信の状況は AdMob のアプリ画面で、Google Play との紐付け、app-ads.txt の確認結果、アプリの準備状況、配信対象地域向けの Privacy & messaging の設定を確認します。

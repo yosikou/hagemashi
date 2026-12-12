@@ -1,16 +1,22 @@
-name: Closed test signed AAB
+name: Play signed AAB
 
 on:
   push:
   workflow_dispatch:
     inputs:
+      ads:
+        description: Ad mode for the signed AAB
+        type: choice
+        options:
+          - test
+          - production
+        default: test
+        required: true
       version_code:
         description: Unused Play versionCode (greater than all prior uploads)
-        default: '2'
         required: true
       version_name:
         description: User-visible versionName
-        default: '1.0.1'
         required: true
 
 permissions:
@@ -21,8 +27,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
-      RELEASE_VERSION_CODE: ${{ inputs.version_code || '2' }}
-      RELEASE_VERSION_NAME: ${{ inputs.version_name || '1.0.1' }}
+      RELEASE_ADS: ${{ inputs.ads || (github.ref == 'refs/heads/release/admob-production' && 'production' || 'test') }}
+      RELEASE_VERSION_CODE: ${{ inputs.version_code || (github.ref == 'refs/heads/release/admob-production' && '3' || '2') }}
+      RELEASE_VERSION_NAME: ${{ inputs.version_name || (github.ref == 'refs/heads/release/admob-production' && '1.0.2' || '1.0.1') }}
       HAGEMASHI_BUILD_ID: ${{ github.sha }}.${{ github.run_id }}.${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@v5
@@ -37,10 +44,23 @@ jobs:
         run: python3 .github/scripts/install-bundletool.py
       - name: Test signing and validation helpers
         run: python3 -m unittest discover -s .github/scripts -p 'test_*.py'
-      - name: Build test-ad release without optimization changes
-        run: ./gradlew --no-daemon --no-configuration-cache :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease :app:bundleRelease -Phagemashi.releaseAds=test -Phagemashi.versionCode="$RELEASE_VERSION_CODE" -Phagemashi.versionName="$RELEASE_VERSION_NAME"
-      - name: Validate unsigned bundle structure, package, API, version and test ads
-        run: python3 .github/scripts/verify-closed-aab.py --aab app/build/outputs/bundle/release/app-release.aab --version-code "$RELEASE_VERSION_CODE" --version-name "$RELEASE_VERSION_NAME" --commit "$GITHUB_SHA" --report unsigned-aab-readiness.json
+      - name: Set mode-specific artifact names
+        run: |
+          case "$RELEASE_ADS" in
+            production)
+              echo 'AAB_OUTPUT=dist/hagemashi-production.aab' >> "$GITHUB_ENV"
+              echo 'AAB_ARTIFACT=hagemashi-production-signed-aab' >> "$GITHUB_ENV"
+              ;;
+            test)
+              echo 'AAB_OUTPUT=dist/hagemashi-closed-test-testads.aab' >> "$GITHUB_ENV"
+              echo 'AAB_ARTIFACT=hagemashi-closed-test-signed-aab' >> "$GITHUB_ENV"
+              ;;
+            *) exit 1 ;;
+          esac
+      - name: Build release for the selected ad mode
+        run: ./gradlew --no-daemon --no-configuration-cache :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease :app:bundleRelease -Phagemashi.releaseAds="$RELEASE_ADS" -Phagemashi.versionCode="$RELEASE_VERSION_CODE" -Phagemashi.versionName="$RELEASE_VERSION_NAME"
+      - name: Validate unsigned bundle structure, package, API, version and ads
+        run: python3 .github/scripts/verify-release-aab.py --aab app/build/outputs/bundle/release/app-release.aab --version-code "$RELEASE_VERSION_CODE" --version-name "$RELEASE_VERSION_NAME" --commit "$GITHUB_SHA" --ads "$RELEASE_ADS" --report unsigned-aab-readiness.json
       - name: Restore separate owner-managed upload key
         id: signing
         env:
@@ -48,27 +68,29 @@ jobs:
         run: python3 .github/scripts/restore-upload-signing.py
       - name: Sign AAB
         if: steps.signing.outputs.available == 'true'
-        env:
-          AAB_OUTPUT: dist/hagemashi-closed-test-testads.aab
-        run: python3 .github/scripts/sign-closed-aab.py
+        run: python3 .github/scripts/sign-release-aab.py
       - name: Verify exact signature and signed bundle
         if: steps.signing.outputs.available == 'true'
-        run: python3 .github/scripts/verify-closed-aab.py --aab dist/hagemashi-closed-test-testads.aab --version-code "$RELEASE_VERSION_CODE" --version-name "$RELEASE_VERSION_NAME" --commit "$GITHUB_SHA" --certificate "$HAGEMASHI_UPLOAD_SHA256" --report dist/aab-verification.json
-      - name: Upload signed closed-test AAB and public verification (no keystore)
+        run: python3 .github/scripts/verify-release-aab.py --aab "$AAB_OUTPUT" --version-code "$RELEASE_VERSION_CODE" --version-name "$RELEASE_VERSION_NAME" --commit "$GITHUB_SHA" --ads "$RELEASE_ADS" --certificate "$HAGEMASHI_UPLOAD_SHA256" --report dist/aab-verification.json
+      - name: Upload signed AAB and public verification
         if: steps.signing.outputs.available == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: hagemashi-closed-test-signed-aab
+          name: ${{ env.AAB_ARTIFACT }}
           overwrite: true
           path: |
-            dist/hagemashi-closed-test-testads.aab
+            ${{ env.AAB_OUTPUT }}
             dist/aab-verification.json
             dist/upload-certificate.pem
           if-no-files-found: error
           retention-days: 14
       - name: Record missing key explicitly
         if: steps.signing.outputs.available != 'true'
-        run: echo 'Upload key not registered. No signed AAB exists; owner must register HAGEMASHI_UPLOAD_SIGNING_BUNDLE and rerun this job.' >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          echo 'Upload key not registered. No signed AAB exists; owner must register HAGEMASHI_UPLOAD_SIGNING_BUNDLE and rerun this job.' >> "$GITHUB_STEP_SUMMARY"
+          if [ "$RELEASE_ADS" = production ]; then
+            exit 1
+          fi
       - name: Upload readiness report (not an uploadable AAB)
         uses: actions/upload-artifact@v4
         with:
