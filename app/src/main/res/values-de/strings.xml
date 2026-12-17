@@ -356,9 +356,22 @@
     <string name="ads_privacy_options">Datenschutzoptionen für Werbung</string>
     <string name="ads_privacy_unavailable">Werbeberechtigung nicht überprüfbar. Anzeigen werden nicht geladen. Die Antwort bleibt lesbar.</string>
     <string name="ads_privacy_checking">Es wird geprüft, ob Anzeigen angefordert werden können…</string>
-    <string name="ads_privacy_confirmed">Prüfung abgeschlossen. Anzeigen können angefordert werden.</string>
-    <string name="ads_privacy_blocked">Prüfung abgeschlossen. Derzeit können keine Anzeigen angefordert werden.</string>
+    <string name="ads_privacy_confirmed">Anzeigen können angefordert werden.</string>
+    <string name="ads_privacy_blocked">Derzeit können keine Anzeigen angefordert werden.</string>
     <string name="ads_privacy_error">Fehler bei der Werbeeinwilligung (UMP %1$d)</string>
+    <string name="ads_privacy_update_failed">Die Informationen zur Werbeeinwilligung konnten nicht aktualisiert werden.</string>
+    <string name="ads_privacy_form_failed">Das Formular zur Werbeeinwilligung konnte nicht angezeigt oder abgeschlossen werden.</string>
+    <string name="ads_privacy_options_failed">Die Datenschutzoptionen für Werbung konnten nicht geöffnet oder abgeschlossen werden.</string>
+    <string name="ads_privacy_publisher_error">Google hat ein Problem mit der AdMob-App-Konfiguration gemeldet.</string>
+    <string name="ads_privacy_no_form">Google hat kein anzeigbares Einwilligungsformular zurückgegeben.</string>
+    <string name="ads_privacy_screen_gone">Der App-Bildschirm für das Einwilligungsformular war nicht verfügbar.</string>
+    <string name="ads_privacy_invalid_app_id">Die AdMob-App-ID fehlt oder ist ungültig.</string>
+    <string name="ads_privacy_options_no_response">Die Einwilligungsinformationen sind nicht verfügbar. Prüfen Sie sie erneut, bevor Sie die Datenschutzoptionen für Werbung öffnen.</string>
+    <string name="ads_privacy_options_not_required">Die Datenschutzoptionen für Werbung sind derzeit nicht erforderlich.</string>
+    <string name="ads_privacy_options_loading">Die Datenschutzoptionen für Werbung werden geladen. Warten Sie einen Moment und tippen Sie erneut. Wenn sie sich weiterhin nicht öffnen, tippen Sie auf „Werbeberechtigung erneut prüfen“.</string>
+    <string name="ads_privacy_options_updated">Die Einwilligungsinformationen wurden aktualisiert. Tippen Sie erneut, um die Datenschutzoptionen für Werbung zu öffnen.</string>
+    <string name="ads_privacy_form_already_shown">Dieses Einwilligungsformular wurde bereits angezeigt. Prüfen Sie die Voraussetzungen für Werbung erneut.</string>
+    <string name="ads_privacy_cached">Die Einwilligungsinformationen konnten nicht aktualisiert werden. Das zuletzt auf diesem Gerät gespeicherte Prüfergebnis wird verwendet.</string>
     <string name="ads_privacy_retry">Werbeberechtigung erneut prüfen</string>
     <string name="privacy_open_failed">Der Browser konnte nicht geöffnet werden. Prüfen Sie die Browsereinstellungen und versuchen Sie es erneut.</string>
 </resources>
