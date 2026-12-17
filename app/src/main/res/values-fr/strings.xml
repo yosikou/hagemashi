@@ -355,6 +355,23 @@
     <string name="consent_openai_policy">Politique de confidentialité d’OpenAI</string>
     <string name="ads_privacy_options">Confidentialité des annonces</string>
     <string name="ads_privacy_unavailable">Les conditions publicitaires ne peuvent pas être vérifiées. Aucune annonce ne sera chargée. La réponse reste lisible.</string>
+    <string name="ads_privacy_checking">Vérification des conditions de diffusion des annonces…</string>
+    <string name="ads_privacy_confirmed">Les annonces peuvent être demandées.</string>
+    <string name="ads_privacy_blocked">Les annonces ne peuvent pas être demandées actuellement.</string>
+    <string name="ads_privacy_error">Erreur de consentement publicitaire (UMP %1$d)</string>
+    <string name="ads_privacy_update_failed">Impossible de mettre à jour les informations de consentement publicitaire.</string>
+    <string name="ads_privacy_form_failed">Impossible de présenter ou de valider le formulaire de consentement publicitaire.</string>
+    <string name="ads_privacy_options_failed">Impossible d’ouvrir ou de valider les options de confidentialité des annonces.</string>
+    <string name="ads_privacy_publisher_error">Google a signalé un problème de configuration de l’application dans AdMob.</string>
+    <string name="ads_privacy_no_form">Google n’a renvoyé aucun formulaire de consentement pouvant être présenté.</string>
+    <string name="ads_privacy_screen_gone">L’écran requis pour présenter le formulaire de consentement était indisponible.</string>
+    <string name="ads_privacy_invalid_app_id">L’identifiant d’application AdMob est manquant ou non valide.</string>
+    <string name="ads_privacy_options_no_response">Les informations de consentement sont indisponibles. Vérifiez-les à nouveau avant d’ouvrir les options de confidentialité des annonces.</string>
+    <string name="ads_privacy_options_not_required">Les options de confidentialité des annonces ne sont pas requises actuellement.</string>
+    <string name="ads_privacy_options_loading">Les options de confidentialité des annonces sont en cours de chargement. Patientez un instant, puis appuyez de nouveau. Si elles ne s’ouvrent toujours pas, appuyez sur « Vérifier à nouveau ».</string>
+    <string name="ads_privacy_options_updated">Les informations de consentement ont été mises à jour. Appuyez de nouveau pour ouvrir les options de confidentialité des annonces.</string>
+    <string name="ads_privacy_form_already_shown">Ce formulaire de consentement a déjà été présenté. Vérifiez à nouveau les conditions de diffusion des annonces.</string>
+    <string name="ads_privacy_cached">Les informations de consentement n’ont pas pu être mises à jour. Le dernier résultat enregistré sur cet appareil est utilisé.</string>
     <string name="ads_privacy_retry">Vérifier à nouveau</string>
     <string name="privacy_open_failed">Impossible d’ouvrir le navigateur. Vérifiez ses paramètres et réessayez.</string>
 </resources>

@@ -488,6 +488,23 @@
     <string name="consent_openai_policy">OpenAIのプライバシーポリシー</string>
     <string name="ads_privacy_options">広告のプライバシー設定</string>
     <string name="ads_privacy_unavailable">広告の利用条件を確認できないため、広告を読み込みません。本文は引き続き読めます。</string>
+    <string name="ads_privacy_checking">広告の利用条件を確認しています…</string>
+    <string name="ads_privacy_confirmed">広告をリクエストできます。</string>
+    <string name="ads_privacy_blocked">現在、広告はリクエストできません。</string>
+    <string name="ads_privacy_error">広告の同意確認エラー（UMP %1$d）</string>
+    <string name="ads_privacy_update_failed">広告の同意情報を更新できませんでした。</string>
+    <string name="ads_privacy_form_failed">広告の同意画面を表示または完了できませんでした。</string>
+    <string name="ads_privacy_options_failed">広告のプライバシー設定を開くか、変更を完了できませんでした。</string>
+    <string name="ads_privacy_publisher_error">Google が AdMob アプリの設定に問題を報告しました。</string>
+    <string name="ads_privacy_no_form">Google から表示できる同意フォームが返されませんでした。</string>
+    <string name="ads_privacy_screen_gone">同意画面を表示するためのアプリ画面が利用できませんでした。</string>
+    <string name="ads_privacy_invalid_app_id">AdMob のアプリ ID が設定されていないか、無効です。</string>
+    <string name="ads_privacy_options_no_response">広告の同意情報を取得できていません。再確認してから広告のプライバシー設定を開いてください。</string>
+    <string name="ads_privacy_options_not_required">現在、広告のプライバシー設定を表示する必要はありません。</string>
+    <string name="ads_privacy_options_loading">広告のプライバシー設定を準備しています。少し待ってからもう一度押してください。開かない場合は「広告の利用条件を再確認」を押してください。</string>
+    <string name="ads_privacy_options_updated">同意情報を更新しました。もう一度押すと広告のプライバシー設定を開きます。</string>
+    <string name="ads_privacy_form_already_shown">この同意フォームはすでに表示されました。もう一度、広告の利用条件を確認してください。</string>
+    <string name="ads_privacy_cached">同意情報を更新できなかったため、端末に保存された前回の確認結果を使っています。</string>
     <string name="ads_privacy_retry">広告の利用条件を再確認</string>
     <string name="privacy_open_failed">ブラウザを開けませんでした。ブラウザの設定を確認して、もう一度お試しください。</string>
 </resources>
