@@ -368,10 +368,10 @@
     <string name="ads_privacy_invalid_app_id">AdMob ऐप्लिकेशन आईडी मौजूद नहीं है या अमान्य है।</string>
     <string name="ads_privacy_options_no_response">सहमति की जानकारी उपलब्ध नहीं है। विज्ञापन की गोपनीयता के विकल्प खोलने से पहले फिर से जाँच करें।</string>
     <string name="ads_privacy_options_not_required">फ़िलहाल विज्ञापन की गोपनीयता के विकल्प दिखाने की ज़रूरत नहीं है।</string>
-    <string name="ads_privacy_options_loading">विज्ञापन की गोपनीयता के विकल्प लोड हो रहे हैं। थोड़ी देर रुककर फिर से टैप करें। अगर विकल्प फिर भी नहीं खुलते हैं, तो “विज्ञापन अनुमति फिर जाँचें” पर टैप करें।</string>
+    <string name="ads_privacy_options_loading">विज्ञापन की गोपनीयता के विकल्प लोड हो रहे हैं। थोड़ी देर रुककर फिर से टैप करें। अगर विकल्प फिर भी नहीं खुलते हैं, तो “विज्ञापन की अनुमति जाँचें” पर टैप करें।</string>
     <string name="ads_privacy_options_updated">सहमति की जानकारी अपडेट हो गई है। विज्ञापन की गोपनीयता के विकल्प खोलने के लिए फिर से टैप करें।</string>
     <string name="ads_privacy_form_already_shown">यह सहमति फ़ॉर्म पहले ही दिखाया जा चुका है। विज्ञापन की शर्तें फिर से जाँचें।</string>
     <string name="ads_privacy_cached">सहमति की जानकारी अपडेट नहीं हो सकी। इस डिवाइस पर सेव किया गया पिछला नतीजा इस्तेमाल किया जा रहा है।</string>
-    <string name="ads_privacy_retry">विज्ञापन अनुमति फिर जाँचें</string>
+    <string name="ads_privacy_retry">विज्ञापन की अनुमति जाँचें</string>
     <string name="privacy_open_failed">ब्राउज़र नहीं खुला। ब्राउज़र सेटिंग जाँचकर फिर कोशिश करें।</string>
 </resources>

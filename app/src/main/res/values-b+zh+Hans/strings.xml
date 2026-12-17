@@ -368,10 +368,10 @@
     <string name="ads_privacy_invalid_app_id">AdMob 应用 ID 缺失或无效。</string>
     <string name="ads_privacy_options_no_response">尚未获取广告同意信息。请重新检查后再打开广告隐私选项。</string>
     <string name="ads_privacy_options_not_required">目前无需显示广告隐私选项。</string>
-    <string name="ads_privacy_options_loading">广告隐私选项正在加载。请稍候再次点击。如果仍无法打开，请点击“重新检查广告请求条件”。</string>
+    <string name="ads_privacy_options_loading">广告隐私选项正在加载。请稍候再次点击。如果仍无法打开，请点击“检查广告请求条件”。</string>
     <string name="ads_privacy_options_updated">同意信息已更新。请再次点击以打开广告隐私选项。</string>
     <string name="ads_privacy_form_already_shown">此同意表单已显示过。请重新检查广告请求条件。</string>
     <string name="ads_privacy_cached">无法更新同意信息，正在使用此设备上保存的上次检查结果。</string>
-    <string name="ads_privacy_retry">重新检查广告请求条件</string>
+    <string name="ads_privacy_retry">检查广告请求条件</string>
     <string name="privacy_open_failed">无法打开浏览器。请检查浏览器设置后重试。</string>
 </resources>

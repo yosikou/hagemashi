@@ -501,10 +501,10 @@
     <string name="ads_privacy_invalid_app_id">AdMob のアプリ ID が設定されていないか、無効です。</string>
     <string name="ads_privacy_options_no_response">広告の同意情報を取得できていません。再確認してから広告のプライバシー設定を開いてください。</string>
     <string name="ads_privacy_options_not_required">現在、広告のプライバシー設定を表示する必要はありません。</string>
-    <string name="ads_privacy_options_loading">広告のプライバシー設定を準備しています。少し待ってからもう一度押してください。開かない場合は「広告の利用条件を再確認」を押してください。</string>
+    <string name="ads_privacy_options_loading">広告のプライバシー設定を準備しています。少し待ってからもう一度押してください。開かない場合は「広告の利用条件を確認」を押してください。</string>
     <string name="ads_privacy_options_updated">同意情報を更新しました。もう一度押すと広告のプライバシー設定を開きます。</string>
     <string name="ads_privacy_form_already_shown">この同意フォームはすでに表示されました。もう一度、広告の利用条件を確認してください。</string>
     <string name="ads_privacy_cached">同意情報を更新できなかったため、端末に保存された前回の確認結果を使っています。</string>
-    <string name="ads_privacy_retry">広告の利用条件を再確認</string>
+    <string name="ads_privacy_retry">広告の利用条件を確認</string>
     <string name="privacy_open_failed">ブラウザを開けませんでした。ブラウザの設定を確認して、もう一度お試しください。</string>
 </resources>

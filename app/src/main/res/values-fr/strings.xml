@@ -368,10 +368,10 @@
     <string name="ads_privacy_invalid_app_id">L’identifiant d’application AdMob est manquant ou non valide.</string>
     <string name="ads_privacy_options_no_response">Les informations de consentement sont indisponibles. Vérifiez-les à nouveau avant d’ouvrir les options de confidentialité des annonces.</string>
     <string name="ads_privacy_options_not_required">Les options de confidentialité des annonces ne sont pas requises actuellement.</string>
-    <string name="ads_privacy_options_loading">Les options de confidentialité des annonces sont en cours de chargement. Patientez un instant, puis appuyez de nouveau. Si elles ne s’ouvrent toujours pas, appuyez sur « Vérifier à nouveau ».</string>
+    <string name="ads_privacy_options_loading">Les options de confidentialité des annonces sont en cours de chargement. Patientez un instant, puis appuyez de nouveau. Si elles ne s’ouvrent toujours pas, appuyez sur « Vérifier les conditions de diffusion ».</string>
     <string name="ads_privacy_options_updated">Les informations de consentement ont été mises à jour. Appuyez de nouveau pour ouvrir les options de confidentialité des annonces.</string>
     <string name="ads_privacy_form_already_shown">Ce formulaire de consentement a déjà été présenté. Vérifiez à nouveau les conditions de diffusion des annonces.</string>
     <string name="ads_privacy_cached">Les informations de consentement n’ont pas pu être mises à jour. Le dernier résultat enregistré sur cet appareil est utilisé.</string>
-    <string name="ads_privacy_retry">Vérifier à nouveau</string>
+    <string name="ads_privacy_retry">Vérifier les conditions de diffusion</string>
     <string name="privacy_open_failed">Impossible d’ouvrir le navigateur. Vérifiez ses paramètres et réessayez.</string>
 </resources>
