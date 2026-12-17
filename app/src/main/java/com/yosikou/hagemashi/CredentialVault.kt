@@ -13,10 +13,16 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-internal class CredentialVault(context: Context, fileName: String = "chatgpt-connection.v1", private val alias: String = "hagemashi.chatgpt.v1") {
+internal interface CredentialStorage {
+    fun read(): JSONObject
+    fun write(value: JSONObject)
+    fun eraseUnrecoverable()
+}
+
+internal class CredentialVault(context: Context, fileName: String = "chatgpt-connection.v1", private val alias: String = "hagemashi.chatgpt.v1") : CredentialStorage {
     private val file = AtomicFile(File(context.noBackupFilesDir, fileName))
 
-    fun read(): JSONObject = protect {
+    override fun read(): JSONObject = protect {
         if (!file.baseFile.exists() && !File(file.baseFile.path + ".bak").exists()) return@protect JSONObject().put("host", "urn:uuid:${UUID.randomUUID()}")
         val bytes = file.readFully()
         if (bytes.size !in 29..262144 || bytes[0].toInt() != 1) throw Problem(Failure.STORAGE)
@@ -26,7 +32,7 @@ internal class CredentialVault(context: Context, fileName: String = "chatgpt-con
         JSONObject(String(cipher.doFinal(bytes.copyOfRange(13, bytes.size)), Charsets.UTF_8))
     }
 
-    fun write(value: JSONObject) = protect {
+    override fun write(value: JSONObject) = protect {
         val plain = value.toString().toByteArray(Charsets.UTF_8)
         if (plain.size > 200000) throw Problem(Failure.STORAGE)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
@@ -43,7 +49,7 @@ internal class CredentialVault(context: Context, fileName: String = "chatgpt-con
         }
     }
 
-    fun eraseUnrecoverable() = protect {
+    override fun eraseUnrecoverable() = protect {
         file.delete()
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         store.deleteEntry(alias)

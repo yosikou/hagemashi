@@ -53,6 +53,7 @@ jobs:
       - name: Set up Gradle and validate wrapper
         uses: gradle/actions/setup-gradle@v5
       - name: Restore stable signing key
+        if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
         id: signing
         env:
           SIGNING_BUNDLE: ${{ secrets.HAGEMASHI_SIGNING_BUNDLE }}

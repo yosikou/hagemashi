@@ -2,6 +2,7 @@ name: Play signed AAB
 
 on:
   push:
+    branches: [main, 'release/**']
   workflow_dispatch:
     inputs:
       ads:
@@ -24,6 +25,8 @@ permissions:
 
 jobs:
   bundle:
+    if: github.ref_type == 'branch' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/'))
+    environment: release
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
@@ -87,7 +90,7 @@ jobs:
       - name: Record missing key explicitly
         if: steps.signing.outputs.available != 'true'
         run: |
-          echo 'Upload key not registered. No signed AAB exists; owner must register HAGEMASHI_UPLOAD_SIGNING_BUNDLE and rerun this job.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Upload key not registered. Add HAGEMASHI_UPLOAD_SIGNING_BUNDLE to the release environment and rerun this job.' >> "$GITHUB_STEP_SUMMARY"
           if [ "$RELEASE_ADS" = production ]; then
             exit 1
           fi

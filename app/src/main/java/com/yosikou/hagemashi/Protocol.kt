@@ -283,11 +283,12 @@ private val knownCodes = setOf(
     "subscription_sharing_route_not_supported", "chatpass_v2_scope_not_authorized", "chatpass_v2_invalid_authorization_context", "invalid_client"
 )
 
-internal fun responseProblem(status: Int, body: JSONObject): Problem {
-    val raw = body.optJSONObject("error")?.optString("code") ?: (body.opt("error") as? String).orEmpty()
+internal fun responseProblem(status: Int, body: JSONObject, tokenEndpoint: Boolean = false): Problem {
+    val raw = body.optJSONObject("error")?.optString("code") ?: (body.opt("error") as? String) ?: body.optString("code")
     val code = raw.takeIf { it in knownCodes }
     val kind = when {
-        code in setOf("invalid_grant", "invalid_refresh_token", "token_expired", "refresh_token_expired", "refresh_token_invalidated", "refresh_token_reused") -> Failure.EXPIRED
+        tokenEndpoint && code in setOf("invalid_grant", "invalid_refresh_token", "token_expired", "refresh_token_expired", "refresh_token_invalidated", "refresh_token_reused") -> Failure.EXPIRED
+        code == "token_expired" -> Failure.PERMISSION
         code == "subscription_sharing_usage_limit_exceeded" || status == 429 -> Failure.LIMIT
         code in setOf("subscription_sharing_user_not_eligible", "subscription_sharing_route_not_supported", "chatpass_v2_scope_not_authorized", "chatpass_v2_invalid_authorization_context") -> Failure.POLICY
         code in setOf("subscription_sharing_usage_unavailable", "subscription_sharing_user_unavailable") -> Failure.SERVER
@@ -371,7 +372,7 @@ internal class Http(private val open: (java.net.URL) -> HttpsURLConnection = { i
                 trace?.update { it.copy(reason = GenerationReason.HTTP_REJECTED, end = StreamEnd.HTTP_REJECTED) }
                 val errorStream = connection.errorStream
                 val error = runCatching { JSONObject(readLimited(if (trace != null && errorStream != null) observeBody(errorStream, trace) else errorStream, 65536)) }.getOrDefault(JSONObject())
-                throw responseProblem(status, error)
+                throw responseProblem(status, error, tokenEndpoint = url == TOKEN_ENDPOINT)
             }
             return connection.inputStream.use { stream ->
                 val observed = if (trace != null) observeBody(stream, trace) else stream

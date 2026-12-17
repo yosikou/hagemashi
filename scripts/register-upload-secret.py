@@ -12,6 +12,7 @@ import sys
 import tempfile
 
 REPO = "yosikou/hagemashi"
+ENVIRONMENT = "release"
 SECRET = "HAGEMASHI_UPLOAD_SIGNING_BUNDLE"
 ALIAS = "hagemashi-upload"
 
@@ -27,15 +28,18 @@ def main():
     os.umask(0o077)
     if os.environ.get("GITHUB_ACTIONS") or any(not shutil.which(x) for x in ["gh", "keytool"]):
         sys.exit("個人のTermuxで、gh・keytoolを導入して実行してください。")
-    existing = json.loads(command(["gh", "secret", "list", "--repo", REPO, "--json", "name"]))
+    existing = json.loads(command(["gh", "secret", "list", "--repo", REPO, "--env", ENVIRONMENT, "--json", "name"]))
     if any(item["name"] == SECRET for item in existing):
         sys.exit("Secretは登録済みです。鍵を上書きせず終了します。")
+    repository_secrets = json.loads(command(["gh", "secret", "list", "--repo", REPO, "--json", "name"]))
     directory = Path.home() / ".local/share/hagemashi-upload-signing"
-    directory.mkdir(parents=True, exist_ok=True, mode=0o700)
     backup = directory / "upload-signing-bundle.json"
     if backup.exists():
         data = json.loads(backup.read_text())
     else:
+        if any(item["name"] == SECRET for item in repository_secrets):
+            sys.exit("既存のアップロード鍵の復旧用ファイルを ~/.local/share/hagemashi-upload-signing/ に置いてから実行してください。")
+        directory.mkdir(parents=True, exist_ok=True, mode=0o700)
         password = secrets.token_hex(32)
         env = dict(os.environ, HAGEMASHI_KEY_PASSWORD=password)
         with tempfile.TemporaryDirectory(dir=directory) as temp:
@@ -53,7 +57,7 @@ def main():
     if data.get("purpose") != "play-upload" or data.get("alias") != ALIAS:
         sys.exit("アップロード鍵の形式が異なります。診断鍵へ変更せず終了します。")
     os.chmod(backup, 0o600)
-    command(["gh", "secret", "set", SECRET, "--repo", REPO], input=json.dumps(data).encode())
+    command(["gh", "secret", "set", SECRET, "--repo", REPO, "--env", ENVIRONMENT], input=json.dumps(data).encode())
     print("アップロード鍵のSecretを登録しました。公開証明書SHA-256:", data["certificateSha256"])
     print("秘密の復旧用ファイル:", backup)
     print("このファイルはGit・共有ストレージ・チャット・Artifactsへ置かず、安全に保管してください。")

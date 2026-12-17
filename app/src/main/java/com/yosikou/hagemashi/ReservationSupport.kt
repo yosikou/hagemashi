@@ -108,7 +108,8 @@ internal object ReservationSupport {
         }
         if(cfg.automaticGeneration && !goalNeedsReset(cfg,LocalDate.now())) {
             val json=ledger(context);val now=Instant.now();val zone=ZoneId.systemDefault()
-            if(reservationDue(version,day,slot,cfg,now,zone,json))ScheduledGeneration.schedule(context,ReservationPlan(slot,version,day,now))
+            if(reservationDue(version,day,slot,cfg,now,zone,json))
+                ScheduledGeneration.schedule(context,ReservationPlan(slot,version,day,now), fromAlarm=true)
             else ReservationDiagnostics.record(context,ReservationEvent.DELIVERY_SKIPPED,slot,version,reason=reservationDecision(version,day,slot,cfg,now,zone,json))
             return@synchronized
         }

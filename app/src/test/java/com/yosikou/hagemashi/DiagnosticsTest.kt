@@ -134,7 +134,7 @@ class DiagnosticsTest {
         val operation = Operation()
         return assertThrows(Problem::class.java) {
             operation.step(Stage.CODE_EXCHANGE) {
-                Http { connection }.json("https://auth.openai.com/test", operation, mapOf("code" to privateText))
+                Http { connection }.json(TOKEN_ENDPOINT, operation, mapOf("code" to privateText))
             }
         }
     }

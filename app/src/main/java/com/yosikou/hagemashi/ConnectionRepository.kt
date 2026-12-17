@@ -7,6 +7,7 @@ import java.io.Closeable
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.SocketTimeoutException
+import kotlin.concurrent.withLock
 
 internal data class Account(val id: String, val label: String)
 internal data class ConnectionSnapshot(val connected: Boolean, val permitted: Boolean, val name: String, val email: String, val accounts: List<Account>, val welcome: Boolean)
@@ -15,10 +16,12 @@ internal data class Model(val slug: String, val name: String)
 internal class LoginAttempt(val socket: ServerSocket, val state: String, val nonce: String, val verifier: String,
     val client: String?, val subject: String?, val url: String, val redirect: String)
 
-internal class ConnectionRepository(context: Context) {
-    private val vault = CredentialVault(context)
-    private val http = Http()
-    private val sending = DataSending(context)
+internal class ConnectionRepository(
+    private val vault: CredentialStorage,
+    private val http: Http,
+    private val sending: DataSending
+) {
+    constructor(context: Context) : this(CredentialVault(context), Http(), DataSending(context))
 
     fun snapshot(): ConnectionSnapshot {
         val root = vault.read()
@@ -133,22 +136,29 @@ internal class ConnectionRepository(context: Context) {
         }
     }
 
-    fun models(operation: Operation): List<Model> {
-        val session = usableSession(operation)
-        return operation.step(Stage.MODELS) {
+    fun models(operation: Operation): List<Model> = withSessionRetry(operation) { session ->
+        models(session, operation)
+    }
+
+    private fun models(session: JSONObject, operation: Operation): List<Model> =
+        operation.step(Stage.MODELS) {
             val items = http.json("$RESOURCE/models", operation, bearer = session.getString("access")).getJSONArray("models")
             (0 until items.length()).map { items.getJSONObject(it) }.filter { it.optString("visibility") == "list" }
                 .map { Model(it.getString("slug"), it.getString("display_name")) }.take(100)
         }
-    }
 
     fun generate(model: String, instructions: String, input: String, operation: Operation, beforeRequest:()->Unit = {}, kind:GenerationKind=GenerationKind.MANUAL,expectedVersion:Long?=null): String {
-        sending.check(kind,expectedVersion)
-        // Re-fetch account-specific availability for each manual request; never fall back to a hardcoded slug.
-        if (models(operation).none { it.slug == model }) throw Problem(Failure.POLICY)
-        val session = usableSession(operation)
-        val body = generationRequest(model, instructions, input)
-        return operation.step(Stage.GENERATION) { beforeRequest(); http.generate(body, session.getString("access"), operation) { write -> sending.write(kind,operation,expectedVersion,write) } }
+        return withSessionRetry(operation, beforeAttempt = { sending.check(kind, expectedVersion) }) { session ->
+            // Re-fetch account-specific availability for each attempt, including after a token refresh.
+            if (models(session, operation).none { it.slug == model }) throw Problem(Failure.POLICY)
+            val body = generationRequest(model, instructions, input)
+            operation.step(Stage.GENERATION) {
+                beforeRequest()
+                http.generate(body, session.getString("access"), operation) { write ->
+                    sending.write(kind, operation, expectedVersion, write)
+                }
+            }
+        }
     }
 
     fun disconnect(operation: Operation): Boolean {
@@ -169,13 +179,51 @@ internal class ConnectionRepository(context: Context) {
         return confirmed
     }
 
-    fun clearExpired() {
+    private fun clearExpired() {
         val root = vault.read()
         root.remove("session")
         vault.write(root)
     }
 
     fun eraseUnrecoverable() = vault.eraseUnrecoverable()
+
+    private fun <T> withSessionRetry(
+        operation: Operation,
+        beforeAttempt: () -> Unit = {},
+        request: (JSONObject) -> T
+    ): T = AiExecution.lock.withLock {
+        try {
+            beforeAttempt()
+            val session = usableSession(operation)
+            try {
+                request(session)
+            } catch (error: Problem) {
+                if (!error.isAccessTokenExpired()) throw error
+                val root = vault.read()
+                root.getJSONObject("session").put("expires", 0)
+                operation.commit { vault.write(root) }
+                // A 401 token_expired rejects authorization. A streaming response or an
+                // ambiguous POST failure may already have run generation, so do not replay it.
+                if (operation.progress.stage == Stage.GENERATION && error.status != 401) throw error
+                beforeAttempt()
+                val refreshed = usableSession(operation)
+                try {
+                    request(refreshed)
+                } catch (retryError: Problem) {
+                    val rejected = retryError.targetHost == TargetHost.API &&
+                        retryError.network == NetworkFailure.HTTP && retryError.status == 401
+                    if (!retryError.isAccessTokenExpired() && !rejected) throw retryError
+                    throw Problem(Failure.EXPIRED, retryError.status, retryError.code,
+                        retryError.network, retryError.targetHost, retryError.fixedError, retryError.exceptionClasses)
+                }
+            }
+        } catch (error: Problem) {
+            if (error.kind == Failure.EXPIRED) runCatching { operation.commit { clearExpired() } }
+            throw error
+        }
+    }
+
+    private fun Problem.isAccessTokenExpired(): Boolean = targetHost == TargetHost.API && code == "token_expired"
 
     private fun usableSession(operation: Operation): JSONObject {
         val root = vault.read()

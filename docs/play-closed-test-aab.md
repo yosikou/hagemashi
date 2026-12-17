@@ -20,7 +20,14 @@ releaseは **minifyEnabled=false／shrinkResources=false** を明示し、R8や�
 
 既存の `HAGEMASHI_SIGNING_BUNDLE` は診断／開発APK専用（alias `hagemashi-diagnostic`）で、そのまま残します。クローズドテストAABには別の **HAGEMASHI_UPLOAD_SIGNING_BUNDLE**（alias `hagemashi-upload`）を使います。新しい鍵を毎回CIで生成したり、診断鍵を無断で流用したりしません。
 
-GitHub接続にはSecretを書き込む機能がないため、最初の登録だけ所有者のTermuxで行います。JDK21が既にある端末ではそのkeytoolを使用できます（CIはJDK17）。登録スクリプトは既存Secretを上書きせず、初回にRSA3072・10000日有効のPKCS12を生成して、以後は同じローカル復旧ファイルを利用します。
+所有者は署名ワークフローの変更をマージする前か、マージ直後に次の順で移行します。未作成の Environment をワークフローが参照すると、GitHub はブランチ制限のない Environment を自動作成します。同名のリポジトリ secret は削除するまで Environment 外のワークフローから参照できます。
+
+1. GitHub の **Settings → Environments** で `release` を作成し、デプロイを許可するブランチを `main` と `release/*` に制限します。階層を増やす場合の指定と承認者の設定は [README](../README.md#google-playクローズドテスト用aab) を参照してください。
+2. 既存のアップロード鍵の復旧用ファイルを使い、`release` Environment の secret `HAGEMASHI_UPLOAD_SIGNING_BUNDLE` に同じ鍵を登録します。
+3. 登録スクリプトが表示した公開証明書の SHA-256 と、Play Console の **アプリの完全性 → アップロード鍵の証明書**の SHA-256 を照合します。
+4. 一致を確認してから、リポジトリ側の secret `HAGEMASHI_UPLOAD_SIGNING_BUNDLE` を削除します。
+
+鍵の登録は所有者の Termux で行います。JDK21が既にある端末ではそのkeytoolを使用できます（CIはJDK17）。登録スクリプトは既存の Environment secret を上書きしません。リポジトリに同名の secret があり、ローカルに復旧用ファイルがない場合は、新しい鍵を生成する前に停止します。新規登録ではRSA3072・10000日有効のPKCS12を生成し、以後は同じ復旧用ファイルを使います。
 
 ```sh
 pkg install python gh openjdk-21 curl
@@ -28,9 +35,11 @@ pkg install python gh openjdk-21 curl
 
 gh未認証の場合だけ `gh auth login` で所有者アカウントに接続します。ブラウザ／デバイス認証を使い、認証トークンをチャットやGitへ貼らないでください。
 
+マージ前に移行する場合は、レビュー済みの作業ツリーにある `scripts/register-upload-secret.py` を使います。マージ後は以下のコマンドで `main` から取得できます。
+
 ```sh
 umask 077
-curl -fL https://raw.githubusercontent.com/yosikou/hagemashi/feat/play-closed-test-aab/scripts/register-upload-secret.py -o "$HOME/register-hagemashi-upload.py"
+curl -fL https://raw.githubusercontent.com/yosikou/hagemashi/main/scripts/register-upload-secret.py -o "$HOME/register-hagemashi-upload.py"
 python "$HOME/register-hagemashi-upload.py"
 ```
 
@@ -38,11 +47,11 @@ python "$HOME/register-hagemashi-upload.py"
 
 復旧用ファイルはTermuxの私有領域 `~/.local/share/hagemashi-upload-signing/upload-signing-bundle.json` に権限600で保存します。鍵とパスワードが入るため、Git・Downloads・チャット・公開Artifactsへ置かないでください。将来の更新用に、所有者が管理する暗号化された別の安全な保管先にも保管してください。アプリの機種変更バックアップにこの開発用鍵は含まれません。Scriptのファイルだけは公開コードで、秘密情報を内蔵しません。
 
-登録後は「Closed test signed AAB」の該当実行をRe-run all jobs、またはRun workflowでこのブランチを選びます。version_code=2、version_name=1.0.1が今回の値です。鍵の登録前のCIが成功しても署名済みAABがあるとは限りません。鍵がない場合は明示的な案内と準備レポートだけを残し、署名済みArtifactを作りません。
+登録後は「Play signed AAB」の該当実行を Re-run all jobs するか、Run workflow で `main` または許可された `release/` 配下のブランチを選びます。初回の値は version_code=2、version_name=1.0.1 です。鍵の登録前のテスト広告CIが成功しても署名済みAABがあるとは限りません。鍵がない場合は案内と準備レポートを残し、署名済みArtifactを作りません。
 
 ## CIと確認
 
-既存のAndroid debug APKワークフローとAPKの署名・配布は維持します。新しい `.github/workflows/closed-test-aab.yml` はpush／手動実行で次を行います。fork PRへアップロード鍵を渡すpull_requestイベントは設けません。
+`.github/workflows/closed-test-aab.yml` は `main` と `release/**` への push、および許可されたブランチでの手動実行で次を行います。署名には `release` Environment のアップロード鍵を使います。
 
 1. test広告を明示してreleaseの単体テスト・Lint・APK／AABを生成。
 2. 公式bundletool1.18.3を[公式リリース](https://github.com/google/bundletool/releases/tag/1.18.3)から取得し、固定SHA-256で検証。構造validate、base Manifest、package・版・min／target、非debuggable、テストID、主要クラス、生成元コミットを確認します。

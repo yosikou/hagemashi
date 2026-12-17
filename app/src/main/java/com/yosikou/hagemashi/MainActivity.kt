@@ -65,7 +65,7 @@ class MainActivity : ComponentActivity() {
         health = ViewModelProvider(this)[HealthConnectViewModel::class.java]
         manual = ViewModelProvider(this)[ManualGenerationViewModel::class.java]
         details = ViewModelProvider(this)[AnswerDetailViewModel::class.java]
-        detailId = answerId(intent) ?: savedInstanceState?.getString("detailId")?.takeIf(::isAnswerId)
+        detailId = AnswerNotificationActivity.consume(intent, packageName) ?: savedInstanceState?.getString("detailId")?.takeIf(::isAnswerId)
         goalReview = isGoalReviewNavigation(intent?.action,intent?.dataString,packageName)
         if(goalReview) detailId=null
         healthPrivacy = isHealthPrivacyIntent(intent)
@@ -140,7 +140,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        answerId(intent)?.let { detailId = it }
+        AnswerNotificationActivity.consume(intent, packageName)?.let { detailId = it }
         if(isGoalReviewNavigation(intent.action,intent.dataString,packageName)){detailId=null;goalReview=true}
         if (isHealthPrivacyIntent(intent)) { detailId = null; healthPrivacy = true }
     }
@@ -150,8 +150,6 @@ class MainActivity : ComponentActivity() {
         super.onSaveInstanceState(outState)
     }
     private fun closeDetail() { detailId = null; setIntent(Intent(this, MainActivity::class.java)) }
-    private fun answerId(intent: Intent?): String? = answerIdFromNavigation(intent?.action, intent?.dataString, packageName)
-
     private fun isHealthPrivacyIntent(intent: Intent?): Boolean = intent?.action in setOf(
         "androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE", "android.intent.action.VIEW_PERMISSION_USAGE")
 }

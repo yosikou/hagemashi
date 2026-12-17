@@ -35,6 +35,8 @@
                 <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
             </intent-filter>
         </activity>
+        <activity android:name=".AnswerNotificationActivity" android:exported="false"
+            android:theme="@android:style/Theme.NoDisplay" />
         <activity-alias
             android:name=".ViewHealthPermissionUsageActivity"
             android:targetActivity=".MainActivity"

@@ -9,7 +9,14 @@ Android 8.0（API 26）以上に対応し、Android Studioは不要です。
 
 ## Google Playクローズドテスト用AAB
 
-[アップロード鍵の登録、署名済みAAB、現行API要件、Androidだけの提出・移行手順](docs/play-closed-test-aab.md)。packageはcom.yosikou.hagemashi、初回提出はversionCode2／1.0.1、targetSdk36、テスト広告です。専用アップロード鍵を登録してからClosed test signed AABの成功したArtifactを取得します。診断APK署名とは区別し、Playへのアップロード・配信は利用者が行います。
+[アップロード鍵の登録、署名済みAAB、現行API要件、Androidだけの提出・移行手順](docs/play-closed-test-aab.md)。packageはcom.yosikou.hagemashi、初回提出はversionCode2／1.0.1、targetSdk36、テスト広告です。専用アップロード鍵を登録してから Play signed AAB の成功した Artifact を取得します。診断APK署名とは区別し、Playへのアップロード・配信は利用者が行います。
+
+リポジトリの所有者は、署名ワークフローの変更をマージする前か、マージ直後に次の順で移行します。未作成の Environment をワークフローが参照すると、GitHub はブランチ制限のない Environment を自動作成します。リポジトリ secret は削除するまで Environment 外のワークフローからも参照できます。[GitHub の Environment 設定](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments)
+
+1. **Settings → Environments** で `release` を作成し、デプロイを許可するブランチを `main` と `release/*` に制限します。GitHub の `*` は `/` をまたがないため、より深い階層を使う場合は `release/*/*` など必要な深さだけ追加します。必要に応じて承認者を設定します。
+2. 既存のアップロード鍵の復旧用ファイルを使い、`release` Environment の secret `HAGEMASHI_UPLOAD_SIGNING_BUNDLE` に同じ鍵を登録します。
+3. 登録時に表示された公開証明書の SHA-256 を、Play Console の **アプリの完全性 → アップロード鍵の証明書**に表示される SHA-256 と照合します。
+4. 一致を確認してから、リポジトリ側の secret `HAGEMASHI_UPLOAD_SIGNING_BUNDLE` を削除します。
 
 ## AdMobのビルド設定
 
@@ -113,7 +120,7 @@ hagemashiの独自コード・ドキュメントは [MIT License](LICENSE) で�
 5. ZIPを展開して `app-debug.apk` を開きます。必要に応じてブラウザやファイル管理アプリの「不明なアプリのインストール」を許可します。
 
 main取り込み後はActions → Android debug APK → Run workflowからブランチを選んで手動実行もできます。
-PR作成時・PR更新時と各ブランチへのpushでも自動実行します。Actionsが無効な場合はリポジトリ設定で有効にしてください。
+PR作成時・PR更新時と各ブランチへのpushでも自動実行します。継続署名鍵を使うAPKはPRとmainへのpushで生成されます。同じリポジトリからのPRなど、署名鍵が利用できる実行でArtifactを取得してください。その他のブランチへのpushと手動実行はチェックとビルド用です。Actionsが無効な場合はリポジトリ設定で有効にしてください。
 Artifactsは14日間保持します。期限切れの場合は再実行してください。
 
 ビルドはGitHubのLinuxランナーで行うため、Android端末にJDK・SDKを入れる必要はありません。

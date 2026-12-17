@@ -1,6 +1,8 @@
 package com.yosikou.hagemashi
 
 import android.app.Notification
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -65,6 +67,24 @@ class AnswerDetailTest {
         assertFalse(notification.extras.toString().contains(record.full))
         assertFalse(notification.extras.toString().contains(record.usedData))
         assertFalse(notification.extras.toString().contains("69.875"))
+    }
+
+    @Test fun directOpenAnswerIntentDoesNotOpenSavedAnswer() {
+        val context = composeRule.activity
+        val record = answer("synthetic-direct-notification", "synthetic-used-data")
+        try {
+            AnswerStore(context).save(record)
+            composeRule.activityRule.scenario.onActivity { activity ->
+                activity.startActivity(Intent(activity, MainActivity::class.java)
+                    .setAction("${activity.packageName}.OPEN_ANSWER")
+                    .setData(Uri.parse(answerNavigation(record.id, activity.packageName)))
+                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+            }
+            composeRule.waitForIdle()
+            composeRule.onNodeWithText(record.full).assertDoesNotExist()
+        } finally {
+            File(context.noBackupFilesDir, "encouragements/${record.id}.v1").delete()
+        }
     }
 
     @Test fun tappingEarlierNotificationAfterSavingAnotherAnswerOpensEarlierDetailAcrossRecreation() {
