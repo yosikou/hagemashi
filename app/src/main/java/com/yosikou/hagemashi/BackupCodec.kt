@@ -18,7 +18,8 @@ internal const val BACKUP_MAX_ANSWERS=5000
 internal enum class BackupError { PASSPHRASE, AUTH_OR_DAMAGE, VERSION, FORMAT, TOO_LARGE, READ, WRITE, SAVE }
 internal class BackupProblem(val reason:BackupError):Exception()
 internal data class BackupContents(val settings:AppSettings,val answers:List<SavedEncouragement>,val includesHistory:Boolean)
-private val portableKeys=setOf("goal","goalDate","maintaining","language","weightUnit","modelId","personas","personaId","supplement","morningTime","eveningTime")
+private val legacyPortableKeys=setOf("goal","goalDate","maintaining","language","weightUnit","modelId","personas","personaId","supplement","morningTime","eveningTime")
+private val portableKeys=legacyPortableKeys+setOf("goalDirection","milestoneStep","theme")
 internal fun portableSettings(settings:AppSettings):JSONObject {
     val cfg=if(settings.resumeRequired)settings.copy(morning=settings.morning.copy(enabled=settings.resumeMorning),evening=settings.evening.copy(enabled=settings.resumeEvening),automaticGeneration=settings.resumeAutomatic) else settings
     val json=encodeSettings(cfg)
@@ -32,7 +33,9 @@ internal fun restoredSettings(source:AppSettings,old:AppSettings):AppSettings {
     return source.copy(morning=source.morning.copy(enabled=false),evening=source.evening.copy(enabled=false),automaticGeneration=false,testAnswerId=null,
         reservationVersion=epoch,morningVersion=epoch,eveningVersion=epoch,goalCycle=Math.addExact(old.goalCycle,1),
         resumeRequired=true,resumeMorning=false,resumeEvening=false,resumeAutomatic=false,
-        consentControlsVersion=DATA_CONSENT_VERSION,consentShownVersion=0,consentAcceptedVersion=0)
+        consentControlsVersion=DATA_CONSENT_VERSION,consentShownVersion=0,consentAcceptedVersion=0,
+        // The destination and its key stay on this device; they are never part of a backup.
+        provider=old.provider,apiModel=old.apiModel,consentProvider=null)
 }
 internal fun resumeRestoredSettings(cfg:AppSettings):AppSettings=cfg.copy(resumeRequired=false,
     morning=cfg.morning.copy(enabled=cfg.resumeMorning),evening=cfg.evening.copy(enabled=cfg.resumeEvening),automaticGeneration=false,
@@ -57,7 +60,8 @@ internal fun decodeBackup(bytes:ByteArray):BackupContents {
         if(json.opt("formatVersion") !is Number || json.get("formatVersion").toString()!="1")throw BackupProblem(BackupError.VERSION)
         require(json.keys().asSequence().toSet()==setOf("formatVersion","settings","historyIncluded","history"))
         val cfg=json.getJSONObject("settings");val keys=cfg.keys().asSequence().toSet()
-        require(keys==portableKeys || keys==portableKeys+setOf("morningEnabled","eveningEnabled","automaticGeneration"))
+        val delivery=setOf("morningEnabled","eveningEnabled","automaticGeneration")
+        require(keys==portableKeys || keys==portableKeys+delivery || keys==legacyPortableKeys || keys==legacyPortableKeys+delivery)
         require(cfg.get("language") is String && cfg.get("weightUnit") is String)
         AppLanguage.valueOf(cfg.getString("language"));WeightUnit.valueOf(cfg.getString("weightUnit"))
         val full=JSONObject(cfg.toString()).put("schema",2).put("morningEnabled",false).put("eveningEnabled",false).put("automaticGeneration",false)

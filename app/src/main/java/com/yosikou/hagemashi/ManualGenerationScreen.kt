@@ -31,7 +31,7 @@ import androidx.lifecycle.LifecycleEventObserver
 internal fun ManualGenerationScreen(model: ManualGenerationViewModel, connection: ConnectionViewModel, settings: AppSettings?,
     lifecycle: Lifecycle, autoStart:Boolean=true, consent:()->Unit, openDetail: (String) -> Unit, back: () -> Unit) {
     BackHandler(onBack = back)
-    androidx.compose.runtime.LaunchedEffect(Unit) { if (connection.ui.permitted && !connection.ui.modelsLoaded && !connection.ui.busy) connection.loadModels() }
+    androidx.compose.runtime.LaunchedEffect(Unit) { if (settings?.provider == AiProvider.CHATGPT && connection.ui.permitted && !connection.ui.modelsLoaded && !connection.ui.busy) connection.loadModels() }
     DisposableEffect(lifecycle) {
         fun discard() { model.reset(); connection.clearHealthResult() }
         val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) discard() }
@@ -42,11 +42,14 @@ internal fun ManualGenerationScreen(model: ManualGenerationViewModel, connection
     val review = model.review
     val busy = model.reading || ui.busy
     val isHealth = ui.answerContext == AnswerContext.HEALTH
+    val ready = settings?.let { aiReady(ui, it) } == true
+    val models = settings?.let { aiModels(ui, it) }.orEmpty()
+    val chosen = settings?.let(::activeModel)
     // Preserve only the launch latch across rotation, never health data or prompts.
     var started by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
-    androidx.compose.runtime.LaunchedEffect(autoStart,ui.modelsLoaded,settings) {
-        if(autoStart && !started && settings!=null && hasDataConsent(settings) && ui.permitted && ui.modelsLoaded) {
-            val selected=ui.models.find{it.slug==settings.modelId}
+    androidx.compose.runtime.LaunchedEffect(autoStart,ui.modelsLoaded,ui.apiKeys,settings) {
+        if(autoStart && !started && settings!=null && hasDataConsent(settings) && aiReady(ui,settings) && aiModelsLoaded(ui,settings)) {
+            val selected=aiModels(ui,settings).find{it.slug==activeModel(settings)}
             if(selected!=null){started=true;model.prepare(selected,settings,connection::generateReviewed)}
         }
     }
@@ -59,21 +62,21 @@ internal fun ManualGenerationScreen(model: ManualGenerationViewModel, connection
             Text(stringResource(R.string.consent_required))
             OutlinedButton(onClick=consent){Text(stringResource(R.string.consent_title))}
         }
-        if (!ui.permitted) Text(stringResource(R.string.manual_need_connection))
+        if (!ready) Text(stringResource(R.string.manual_need_connection))
         if (settings == null) Text(stringResource(R.string.settings_error))
         else Text(stringResource(R.string.goal_value_unit, settings.goal?.let { localizedNumber(settings.weightUnit.display(it),LocalAppLocale.current,2) }.orEmpty(), settings.weightUnit.symbol))
         if (review == null) {
-            if (settings?.modelId != null && (ui.unavailableModel == settings.modelId || (ui.modelsLoaded && ui.models.none { it.slug == settings.modelId }))) Text(stringResource(R.string.agent_unavailable))
+            if (settings != null && aiModelUnavailable(ui, settings)) Text(stringResource(R.string.agent_unavailable))
             OutlinedButton(onClick = {
-                val selected = connection.ui.models.find { it.slug == settings?.modelId }
+                val selected = models.find { it.slug == chosen }
                 if (selected != null && settings != null) { connection.clearHealthResult(); model.prepare(selected, settings, if(autoStart) connection::generateReviewed else null) }
-            }, enabled = !busy && settings?.let(::hasDataConsent)==true && settings.goal != null && ui.models.any { it.slug == settings.modelId }) { Text(stringResource(if(autoStart)R.string.manual_create else R.string.manual_prepare)) }
+            }, enabled = !busy && settings?.let(::hasDataConsent)==true && settings.goal != null && ready && models.any { it.slug == chosen }) { Text(stringResource(if(autoStart)R.string.manual_create else R.string.manual_prepare)) }
             if (model.reading) Text(stringResource(R.string.health_loading))
             if (model.prepareFailed) Text(stringResource(R.string.manual_prepare_failed))
         } else {
             HorizontalDivider()
             SendReviewContent(review)
-            Button(onClick = { connection.generateReviewed(review) }, enabled = !busy && ui.permitted && settings?.let(::hasDataConsent)==true) {
+            Button(onClick = { connection.generateReviewed(review) }, enabled = !busy && ready && review.provider == settings?.provider && settings.let(::hasDataConsent)) {
                 Text(stringResource(if (isHealth && ui.failure != null) R.string.manual_retry else R.string.review_generate))
             }
             OutlinedButton(onClick = { connection.clearHealthResult(); model.reset() }, enabled = !busy) {

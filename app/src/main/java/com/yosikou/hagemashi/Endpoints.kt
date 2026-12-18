@@ -6,7 +6,7 @@ internal const val TOKEN_ENDPOINT = "$ISSUER/api/accounts/oauth/token"
 
 // Only these fixed literals may enter diagnostics. Never echo an arbitrary URI host.
 internal enum class TargetHost(val hostname: String) {
-    AUTH("auth.openai.com"), API("api.openai.com")
+    AUTH("auth.openai.com"), API("api.openai.com"), ANTHROPIC("api.anthropic.com"), GEMINI("generativelanguage.googleapis.com")
 }
 
 internal fun trustedHost(uri: URI): TargetHost = TargetHost.entries.firstOrNull { it.hostname == uri.host }

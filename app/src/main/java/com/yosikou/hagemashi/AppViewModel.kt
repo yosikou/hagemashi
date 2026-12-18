@@ -21,6 +21,8 @@ internal class AppViewModel(application: Application) : AndroidViewModel(applica
     var settings by mutableStateOf<AppSettings?>(null); private set
     var latest by mutableStateOf<SavedEncouragement?>(null); private set
     var weight by mutableStateOf<HealthSample?>(null); private set
+    var weights by mutableStateOf<List<HealthSample>>(emptyList()); private set
+    var encouragementState by mutableStateOf<EncouragementState?>(null); private set
     var slotStatuses by mutableStateOf<Map<NoticeSlot,Int>>(emptyMap()); private set
     var reservationStatus by mutableStateOf(R.string.reservation_unavailable); private set
     var failure by mutableStateOf(false); private set
@@ -44,21 +46,23 @@ internal class AppViewModel(application: Application) : AndroidViewModel(applica
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { failure = true }
         }
-        weight = withContext(Dispatchers.IO) {
+        encouragementState = withContext(Dispatchers.IO) { runCatching { EncouragementStateStore(getApplication<Application>()).read() }.getOrNull() }
+        weights = withContext(Dispatchers.IO) {
             try {
                 val context = getApplication<Application>()
-                if (Build.VERSION.SDK_INT < 28 || HealthConnectClient.getSdkStatus(context) != HealthConnectClient.SDK_AVAILABLE) null
+                if (Build.VERSION.SDK_INT < 28 || HealthConnectClient.getSdkStatus(context) != HealthConnectClient.SDK_AVAILABLE) emptyList()
                 else {
                     val source = HealthConnectSource(HealthConnectClient.getOrCreate(context))
-                    if (HealthKind.WEIGHT !in source.permissions()) null else {
+                    if (HealthKind.WEIGHT !in source.permissions()) emptyList() else {
                         val now = Instant.now()
-                        val value = source.samples(HealthKind.WEIGHT, HealthWindow(now.minus(Duration.ofDays(30)), now)).samples.maxByOrNull { it.measuredAt }
-                        if (HealthKind.WEIGHT in source.permissions()) value else null
+                        val values = source.samples(HealthKind.WEIGHT, HealthWindow(now.minus(Duration.ofDays(30)), now)).samples
+                        if (HealthKind.WEIGHT in source.permissions()) values else emptyList()
                     }
                 }
             } catch (e: CancellationException) { throw e }
-            catch (_: Exception) { null }
+            catch (_: Exception) { emptyList() }
         }
+        weight = weights.maxByOrNull { it.measuredAt }
     } }
     fun recordConsent(accept:Boolean,completed:(Boolean)->Unit) = saveChange({consentDecision(it,accept)},true,completed)
     fun markConsentShown() = saveChange({it.copy(consentShownVersion=DATA_CONSENT_VERSION)},false){}

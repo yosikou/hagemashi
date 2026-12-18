@@ -8,7 +8,7 @@ import androidx.compose.ui.res.stringResource
     var expanded by remember(review){mutableStateOf(false)}
     SectionCard {
         Text(stringResource(R.string.manual_preview),style=MaterialTheme.typography.titleMedium)
-        Text(stringResource(R.string.review_destination))
+        Text(if(review.provider==AiProvider.CHATGPT)stringResource(R.string.review_destination) else stringResource(R.string.review_destination_api,stringResource(providerName(review.provider))))
         Text(stringResource(R.string.manual_model,review.modelName,review.model))
         Text(stringResource(R.string.review_persona,review.personaName ?: stringResource(R.string.persona_not_recorded)))
         Text(stringResource(R.string.review_items),style=MaterialTheme.typography.bodyMedium)

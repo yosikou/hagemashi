@@ -24,13 +24,16 @@ internal data class ConnectionUi(
     val lastWhileAway: Stage = Stage.NONE, val networkFacts: NetworkFacts? = null,
     val dnsObservations: List<DnsObservation> = emptyList(),
     val generationDiagnostic: GenerationDiagnostic? = null, val answerContext: AnswerContext? = null,
-    val unavailableModel: String? = null, val modelsLoaded: Boolean = false, val savedAnswerId: String? = null, val answerShort: String = "", val answerSaveFailed: Boolean = false
+    val unavailableModel: String? = null, val modelsLoaded: Boolean = false, val savedAnswerId: String? = null, val answerShort: String = "", val answerSaveFailed: Boolean = false,
+    val apiKeys: Set<AiProvider> = emptySet(), val apiModels: Map<AiProvider, List<Model>> = emptyMap()
 )
 
 internal class ConnectionViewModel(application: Application) : AndroidViewModel(application) {
     var ui by mutableStateOf(ConnectionUi(networkFacts = readNetworkFacts(application)))
         private set
     private val repository = ConnectionRepository(application)
+    private val apiKeys = ApiKeyStore(application)
+    private val apiClient = ApiProviderClient(application)
     private val answers = AnswerStore(application)
     private val loginReturn = LoginReturn()
     private val manualTickets=ConcurrentHashMap.newKeySet<Closeable>()
@@ -47,7 +50,8 @@ internal class ConnectionViewModel(application: Application) : AndroidViewModel(
     private var returnSampleQueued = false
     @Volatile private var foreground = false
     private data class Result(val status: Int = 0, val answer: String? = null, val models: List<Model>? = null,
-        val savedAnswer: SavedEncouragement? = null, val saveFailed: Boolean = false, val short: String = "")
+        val savedAnswer: SavedEncouragement? = null, val saveFailed: Boolean = false, val short: String = "",
+        val apiModels: Pair<AiProvider, List<Model>>? = null)
 
     init { run(R.string.loading) { Result() } }
     fun setResumed(value: Boolean) { loginReturn.setResumed(value) }
@@ -129,21 +133,54 @@ internal class ConnectionViewModel(application: Application) : AndroidViewModel(
         generatePrompt(model,instructions,input,AnswerContext.DUMMY)
     }
     fun generateReviewed(review: ReviewedGeneration) {
-        if (ui.busy || !ui.permitted || ui.models.none { it.slug == review.model }) return
+        if (ui.busy) return
+        if (review.provider == AiProvider.CHATGPT && (!ui.permitted || ui.models.none { it.slug == review.model })) return
+        if (review.provider != AiProvider.CHATGPT && review.provider !in ui.apiKeys) return
         generatePrompt(review.model, review.instructions, review.input, AnswerContext.HEALTH, review)
+    }
+
+    // Checks a key by listing models (no personal data is sent); the key is saved only if that succeeds.
+    fun testApiKey(provider: AiProvider, key: String, chosen: (String) -> Unit) {
+        val trimmed = key.trim()
+        if (ui.busy || provider == AiProvider.CHATGPT || !validApiKey(trimmed)) { ui = ui.copy(failure = Failure.PERMISSION, status = R.string.api_key_invalid); return }
+        run(R.string.api_key_testing) { op ->
+            val models = apiClient.models(provider, trimmed, op)
+            if (models.isEmpty()) throw Problem(Failure.POLICY)
+            op.commit { apiKeys.save(provider, trimmed) }
+            main.post { chosen(models.first().slug) }
+            Result(R.string.api_key_saved, apiModels = provider to models)
+        }
+    }
+    fun loadApiModels(provider: AiProvider) {
+        if (ui.busy || provider !in ui.apiKeys) return
+        run(R.string.loading_models) { op ->
+            val key = apiKeys.key(provider) ?: throw Problem(Failure.EXPIRED)
+            Result(R.string.models_loaded, apiModels = provider to apiClient.models(provider, key, op))
+        }
+    }
+    fun removeApiKey(provider: AiProvider) {
+        if (ui.busy) return
+        ui = ui.copy(apiModels = ui.apiModels - provider)
+        run(R.string.saving) { op -> op.commit { apiKeys.remove(provider) }; Result(R.string.api_key_removed) }
     }
 
     private fun generatePrompt(model: String, instructions: String, input: String, context: AnswerContext, review: ReviewedGeneration? = null) {
         requestedModel = model
+        val provider = review?.provider ?: AiProvider.CHATGPT
         ui = ui.copy(answer = "", generationDiagnostic = null, answerContext = context, savedAnswerId = null, answerShort = "", answerSaveFailed = false)
         run(R.string.generating, preferManual=true) { op ->
-            val raw = repository.generate(model, instructions, input, op)
+            // A celebration or reminder is said once. If it was already used (by this review or by automatic generation), prepare again.
+            if (review != null && review.situation != Situation.NONE && review.stateBefore != null &&
+                EncouragementStateStore(getApplication<Application>()).read() != review.stateBefore) throw Problem(Failure.STALE)
+            val raw = if (provider == AiProvider.CHATGPT) repository.generate(model, instructions, input, op)
+                else apiClient.generate(provider, model, instructions, input, op)
             if (review == null) Result(R.string.generation_success, answer = raw)
             else {
                 val text = encouragementText(raw, review.notificationFallback.ifBlank { languageContext(getApplication<Application>()).getString(R.string.notification_fallback) })
                 val saved = newSavedEncouragement(text, review, java.time.Instant.now())
                 val persisted = try { op.commit { answers.save(saved) }; true }
                     catch (e: Problem) { if (e.kind != Failure.STORAGE) throw e; false }
+                if (persisted) runCatching { EncouragementStateStore(getApplication<Application>()).commit(review.stateBefore, review.stateAfter) }
                 Result(R.string.generation_success, answer = text.full, savedAnswer = if (persisted) saved else null,
                     saveFailed = !persisted, short = text.short)
             }
@@ -202,11 +239,14 @@ internal class ConnectionViewModel(application: Application) : AndroidViewModel(
                 val result = work(op)
                 val snapshot = if (op.progress.stage == Stage.NONE) op.step(Stage.READ_SAVED_STATE) { repository.snapshot() }
                     else try { repository.snapshot() } catch (e: Exception) { op.step(Stage.READ_SAVED_STATE) { throw e } }
+                val savedKeys = runCatching { apiKeys.providers() }.getOrNull()
                 op.check()
                 main.post {
                     if (generation == epoch) {
                         val models = if (!snapshot.connected) emptyList() else result.models ?: ui.models
-                        ui = ui.copy(busy = false, connected = snapshot.connected, permitted = snapshot.permitted,
+                        val keys = savedKeys ?: ui.apiKeys
+                        ui = ui.copy(busy = false, apiKeys = keys,
+                            apiModels = (result.apiModels?.let { ui.apiModels + it } ?: ui.apiModels).filterKeys { it in keys }, connected = snapshot.connected, permitted = snapshot.permitted,
                             name = snapshot.name, email = snapshot.email, accounts = snapshot.accounts,
                             models = models, model = ui.model, modelsLoaded = snapshot.connected && (result.models != null || ui.modelsLoaded),
                             unavailableModel = if (result.models?.any { it.slug == ui.unavailableModel } == true) null else ui.unavailableModel,
@@ -225,9 +265,10 @@ internal class ConnectionViewModel(application: Application) : AndroidViewModel(
                 val diagnostic = if (e is CancellationException) null else diagnosticOf(e)
                 val failure = diagnostic?.failure
                 val snapshot = runCatching { repository.snapshot() }.getOrNull()
+                val savedKeys = runCatching { apiKeys.providers() }.getOrNull()
                 main.post {
                     if (generation == epoch) {
-                        ui = ui.copy(busy = false, failure = failure,
+                        ui = ui.copy(busy = false, failure = failure, apiKeys = savedKeys ?: ui.apiKeys,
                             unavailableModel = if (failure == Failure.POLICY && ui.answerContext == AnswerContext.HEALTH) requestedModel else ui.unavailableModel,
                             status = if (failure == null) R.string.cancelled else R.string.operation_failed,
                             connected = snapshot?.connected ?: false, permitted = snapshot?.permitted ?: false,
@@ -253,4 +294,14 @@ internal class ConnectionViewModel(application: Application) : AndroidViewModel(
         executor.shutdownNow()
         manualTickets.forEach{it.close()};manualTickets.clear()
     }
+}
+
+// The chosen destination's readiness, so screens need not know whether it is the ChatGPT account or an API key.
+internal fun aiReady(ui: ConnectionUi, cfg: AppSettings): Boolean = if (cfg.provider == AiProvider.CHATGPT) ui.permitted else cfg.provider in ui.apiKeys
+internal fun aiModelsLoaded(ui: ConnectionUi, cfg: AppSettings): Boolean = if (cfg.provider == AiProvider.CHATGPT) ui.modelsLoaded else true
+internal fun aiModels(ui: ConnectionUi, cfg: AppSettings): List<Model> = if (cfg.provider == AiProvider.CHATGPT) ui.models
+    else ui.apiModels[cfg.provider] ?: cfg.apiModel?.let { listOf(Model(it, it)) }.orEmpty()
+internal fun aiModelUnavailable(ui: ConnectionUi, cfg: AppSettings): Boolean {
+    val model = activeModel(cfg) ?: return false
+    return ui.unavailableModel == model || (aiModelsLoaded(ui, cfg) && aiModels(ui, cfg).none { it.slug == model })
 }
