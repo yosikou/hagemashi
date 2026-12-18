@@ -12,6 +12,9 @@ internal enum class AiProvider(val host: TargetHost?, val keyPage: String?) {
     ANTHROPIC(TargetHost.ANTHROPIC, "https://console.anthropic.com/settings/keys"),
     GEMINI(TargetHost.GEMINI, "https://aistudio.google.com/apikey")
 }
+// API-key destinations are hidden in public builds until their providers' terms clearly allow consumer use
+// (OpenAI, Anthropic and Gemini API terms address businesses and developers; Gemini restricts unpaid use and some regions).
+internal const val API_PROVIDERS_ENABLED = false
 internal val apiProviders = listOf(AiProvider.OPENAI_API, AiProvider.ANTHROPIC, AiProvider.GEMINI)
 internal fun validApiModel(value: String): Boolean = value.matches(Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,99}"))
 internal fun validApiKey(value: String): Boolean = value.length in 8..512 && value.all { it.code in 0x21..0x7e }

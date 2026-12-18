@@ -76,4 +76,22 @@ class AiProvidersTest {
         assertFalse(hasDataConsent(back))
         assertSame(accepted, switchProvider(accepted, AiProvider.CHATGPT))
     }
+
+    @Test fun hiddenApiDestinationsFallBackToTheChatGptAccountWithoutConsent() {
+        assertFalse(API_PROVIDERS_ENABLED)
+        val personas = listOf(Persona("friend", "Friend", "friendly"), Persona("numbers", "Coach", "numbers"), Persona("companion", "Companion", "relaxed"))
+        val stored = consentDecision(AppSettings(personas = personas).copy(provider = AiProvider.ANTHROPIC), true)
+        val loaded = decodeSettings(encodeSettings(stored), personas)
+        assertEquals(AiProvider.CHATGPT, loaded.provider)
+        assertFalse(hasDataConsent(loaded))
+    }
+
+    @Test fun consentGivenForTheEarlierDataItemsMustBeGivenAgain() {
+        val personas = listOf(Persona("friend", "Friend", "friendly"), Persona("numbers", "Coach", "numbers"), Persona("companion", "Companion", "relaxed"))
+        val old = consentDecision(AppSettings(personas = personas), true).copy(consentControlsVersion = 1, consentAcceptedVersion = 1, consentShownVersion = 1, automaticGeneration = true)
+        val loaded = migrateDataConsent(decodeSettings(encodeSettings(old), personas))
+        assertFalse(hasDataConsent(loaded))
+        assertFalse(loaded.automaticGeneration)
+        assertNotEquals(DATA_CONSENT_VERSION, loaded.consentShownVersion)
+    }
 }

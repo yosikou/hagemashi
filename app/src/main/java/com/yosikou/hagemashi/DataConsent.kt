@@ -2,7 +2,8 @@ package com.yosikou.hagemashi
 
 // Bump this version when destination, purpose or transmitted fields materially change.
 // Presentation and acceptance are independent and local; neither is portable.
-internal const val DATA_CONSENT_VERSION = 1
+// 2: 1.1.0 added the seven-day average, starting weight, goal direction and situation instructions.
+internal const val DATA_CONSENT_VERSION = 2
 // Consent names one destination. Consent given before destinations existed was for the ChatGPT account (OpenAI).
 internal fun hasDataConsent(cfg:AppSettings):Boolean =
     cfg.consentControlsVersion==DATA_CONSENT_VERSION && cfg.consentAcceptedVersion==DATA_CONSENT_VERSION &&

@@ -118,7 +118,7 @@ class MainActivity : ComponentActivity() {
                             "units" -> WeightUnitSettings(app, cfg) { route = "settings" }
                             "goal" -> GoalSettings(app, cfg) { route = "settings" }
                             "theme" -> ThemeSettings(app, cfg) { route = "settings" }
-                            "ai-provider" -> AiProviderSettings(app, cfg, model, { route = it }, { url -> runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE)) } }) { route = "settings" }
+                            "ai-provider" -> if (!API_PROVIDERS_ENABLED) SettingsMenu({ route = it }) { route = "home" } else AiProviderSettings(app, cfg, model, { route = it }, { url -> runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE)) } }) { route = "settings" }
                             "agent" -> AgentSettings(app, cfg, model) { route = "settings" }
                             "personas" -> PersonaSettings(app, cfg, personaShare, compare={route="persona-comparison"}) { route = "settings" }
                             "notice" -> NotificationSettings(app, cfg) { route = "settings" }

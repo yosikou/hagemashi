@@ -49,7 +49,7 @@ class Policy(HTMLParser):
             if tag == 'a':
                 self.articles[self.active]['links'].append(a['href'])
             if tag == 'time':
-                assert a['datetime'] == '2026-11-18'
+                assert a['datetime'] == '2026-12-18'
         if tag == 'a' and self.in_nav:
             self.nav_links.append(a['href'])
 
