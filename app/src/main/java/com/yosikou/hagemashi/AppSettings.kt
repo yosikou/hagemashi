@@ -74,7 +74,8 @@ internal fun decodeSettings(json: JSONObject, defaults: List<Persona>): AppSetti
         goalDirection=json.optString("goalDirection").takeUnless { json.isNull("goalDirection") || it.isEmpty() }?.let { v -> runCatching { GoalDirection.valueOf(v) }.getOrNull() },
         milestoneStep=runCatching { MilestoneStep.valueOf(json.optString("milestoneStep", "ONE")) }.getOrDefault(MilestoneStep.ONE),
         theme=runCatching { AppTheme.valueOf(json.optString("theme", "SOFT")) }.getOrDefault(AppTheme.SOFT),
-        provider=runCatching { AiProvider.valueOf(json.optString("provider", "CHATGPT")) }.getOrDefault(AiProvider.CHATGPT),
+        // While API-key destinations are hidden, a stored API destination falls back to the ChatGPT account (its consent does not carry over).
+        provider=runCatching { AiProvider.valueOf(json.optString("provider", "CHATGPT")) }.getOrDefault(AiProvider.CHATGPT).takeIf { API_PROVIDERS_ENABLED } ?: AiProvider.CHATGPT,
         apiModel=json.optString("apiModel").takeUnless { json.isNull("apiModel") || it.isEmpty() }?.takeIf(::validApiModel),
         consentProvider=json.optString("consentProvider").takeUnless { json.isNull("consentProvider") || it.isEmpty() }?.let { v -> runCatching { AiProvider.valueOf(v) }.getOrNull() }).also { require(it.validTimes()) }
 
