@@ -454,4 +454,5 @@
     <string name="review_destination_api">Destination : %1$s, facturé selon votre clé API enregistrée</string>
     <string name="product_automatic_notice_api">Les créneaux activés envoient vers l’heure prévue les données de santé disponibles, votre objectif et votre persona à %1$s, facturés selon votre clé API enregistrée. Sans autorisation de lecture en arrière-plan, la génération se fait sans données de santé.</string>
     <string name="user_stale_error">Vos relevés ont changé : ce contenu ne peut pas être envoyé. Utilisez « Modifier ou relire les données » pour le préparer à nouveau.</string>
+    <string name="settings_version">Version %1$s (%2$d)</string>
 </resources>

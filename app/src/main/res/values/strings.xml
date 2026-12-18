@@ -587,4 +587,5 @@
     <string name="review_destination_api">送信先：%1$s（登録したAPIキーの契約で課金されます）</string>
     <string name="product_automatic_notice_api">有効な枠の設定時刻を目安に、健康データと目標・人格などの設定を%1$sへ送り、登録したAPIキーの契約で生成します。背景読み取りを許可しない場合は健康データ未取得として生成します。</string>
     <string name="user_stale_error">記録の状況が変わったため、この内容では送れません。「内容を変更・再取得」から作り直してください。</string>
+    <string name="settings_version">バージョン %1$s（%2$d）</string>
 </resources>

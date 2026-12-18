@@ -454,4 +454,5 @@
     <string name="review_destination_api">发送目标：%1$s（按已保存的 API 密钥计费）</string>
     <string name="product_automatic_notice_api">已启用的时段会在设定时间前后，将可获取的健康数据、目标和人格等设置发送到 %1$s，并按已保存的 API 密钥计费。未允许后台读取时，将在没有健康数据的情况下生成。</string>
     <string name="user_stale_error">记录情况已变化，无法发送此内容。请通过“更改内容或重新获取”重新准备。</string>
+    <string name="settings_version">版本 %1$s（%2$d）</string>
 </resources>

@@ -111,6 +111,9 @@ internal fun SettingsMenu(open: (String) -> Unit, back: () -> Unit) {
                 }
             }
         }
+        // Lets the person see which build is installed, for example when a test version will not install over it.
+        Text(stringResource(R.string.settings_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 @Composable
