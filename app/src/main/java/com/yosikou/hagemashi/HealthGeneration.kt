@@ -6,7 +6,9 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 // Strings are frozen at review time. No health object, previous answer, or mutable UI is read at send time.
-internal class ReviewedGeneration(val model: String, val modelName: String, val instructions: String, val input: String, val hasHealthData: Boolean = false, val personaName: String? = null, val rows: List<MeasurementRow> = emptyList(), val kind: GenerationKind = GenerationKind.MANUAL, val personaPrompt:String="", val supplement:String="", val weightUnit:WeightUnit=WeightUnit.KG, val notificationFallback:String="")
+internal class ReviewedGeneration(val model: String, val modelName: String, val instructions: String, val input: String, val hasHealthData: Boolean = false, val personaName: String? = null, val rows: List<MeasurementRow> = emptyList(), val kind: GenerationKind = GenerationKind.MANUAL, val personaPrompt:String="", val supplement:String="", val weightUnit:WeightUnit=WeightUnit.KG, val notificationFallback:String="",
+    val situation:Situation=Situation.NONE, val stateBefore:EncouragementState?=null, val stateAfter:EncouragementState?=null,
+    val provider:AiProvider=AiProvider.CHATGPT)
 internal data class HealthPromptLabels(
     val goal: String, val readAt: String, val period: String, val measurements: String, val steps: String,
     val sample: String, val day: String, val stepCount: String, val missing: String, val weight: String, val bodyFat: String,
@@ -50,3 +52,6 @@ internal fun healthGenerationInput(goal: String, snapshot: HealthSnapshot, zone:
     }
     return lines.joinToString("\n")
 }
+
+internal fun promptWeight(kg: Double, unit: WeightUnit): String =
+    unit.fromKg(BigDecimal.valueOf(kg)).setScale(2, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()

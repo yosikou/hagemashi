@@ -74,7 +74,7 @@ class MainActivity : ComponentActivity() {
             var route by rememberSaveable { mutableStateOf("home") }
             var consentPrompt by rememberSaveable { mutableStateOf(false) }
             LaunchedEffect(route,app.settings?.consentShownVersion) {
-                if(route in setOf("settings","goal","units","language","backup","agent","personas","connection","health","notice","probes","reservation-diagnostics","dummy-generation","persona-comparison") && app.settings?.let{it.consentShownVersion!=DATA_CONSENT_VERSION}==true)consentPrompt=true
+                if(route in setOf("settings","goal","theme","ai-provider","units","language","backup","agent","personas","connection","health","notice","probes","reservation-diagnostics","dummy-generation","persona-comparison") && app.settings?.let{it.consentShownVersion!=DATA_CONSENT_VERSION}==true)consentPrompt=true
             }
             LaunchedEffect(goalReview) {
                 if(goalReview) { route="goal";detailId=null;goalReview=false;setIntent(Intent(this@MainActivity,MainActivity::class.java)) }
@@ -91,7 +91,7 @@ class MainActivity : ComponentActivity() {
             LanguageContent(app.settings?.language ?: savedLanguage(this@MainActivity)) {
             androidx.compose.runtime.CompositionLocalProvider(LocalWeightUnit provides (app.settings?.weightUnit ?: WeightUnit.KG)) {
             AdvertisingPrivacyHost {
-            HagemashiTheme {
+            HagemashiTheme(app.settings?.theme ?: AppTheme.SOFT) {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     val selectedDetail = detailId
                     if (selectedDetail != null) AnswerDetailScreen(selectedDetail, details) { closeDetail() }
@@ -117,6 +117,8 @@ class MainActivity : ComponentActivity() {
                             "language" -> LanguageSettings(app,cfg) { route="settings" }
                             "units" -> WeightUnitSettings(app, cfg) { route = "settings" }
                             "goal" -> GoalSettings(app, cfg) { route = "settings" }
+                            "theme" -> ThemeSettings(app, cfg) { route = "settings" }
+                            "ai-provider" -> AiProviderSettings(app, cfg, model, { route = it }, { url -> runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE)) } }) { route = "settings" }
                             "agent" -> AgentSettings(app, cfg, model) { route = "settings" }
                             "personas" -> PersonaSettings(app, cfg, personaShare, compare={route="persona-comparison"}) { route = "settings" }
                             "notice" -> NotificationSettings(app, cfg) { route = "settings" }
@@ -272,6 +274,7 @@ private fun visibilityText(visibility: AppVisibility): Int = when (visibility) {
 
 internal fun failureText(failure: Failure): Int = when (failure) {
     Failure.CONSENT -> R.string.consent_required
+    Failure.STALE -> R.string.user_stale_error
     Failure.NETWORK -> R.string.error_network
     Failure.PROTOCOL -> R.string.error_protocol
     Failure.IDENTITY -> R.string.error_identity

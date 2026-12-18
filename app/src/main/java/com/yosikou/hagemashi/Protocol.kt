@@ -26,7 +26,7 @@ internal const val RESOURCE = "https://api.openai.com/v1"
 internal const val DIRECT_SCOPE = "chatgpt.tokens.use.direct"
 internal const val SCOPES = "openid profile email offline_access resource.invoke chatgpt.tokens.use.direct"
 
-internal enum class Failure { NETWORK, PROTOCOL, IDENTITY, STORAGE, DENIED, EXPIRED, PERMISSION, LIMIT, POLICY, SERVER, TIMEOUT, CONSENT }
+internal enum class Failure { NETWORK, PROTOCOL, IDENTITY, STORAGE, DENIED, EXPIRED, PERMISSION, LIMIT, POLICY, SERVER, TIMEOUT, CONSENT, STALE }
 
 // Never attach a raw response, URL, exception message or token to a diagnostic.
 internal class Problem(val kind: Failure, val status: Int? = null, val code: String? = null, val network: NetworkFailure? = null,
@@ -286,7 +286,13 @@ private val knownCodes = setOf(
 internal fun responseProblem(status: Int, body: JSONObject, tokenEndpoint: Boolean = false): Problem {
     val raw = body.optJSONObject("error")?.optString("code") ?: (body.opt("error") as? String) ?: body.optString("code")
     val code = raw.takeIf { it in knownCodes }
+    val error = body.optJSONObject("error")
+    val googleStatus = error?.opt("status") as? String
+    val details = error?.optJSONArray("details")
+    val keyRejected = (0 until (details?.length() ?: 0)).any { details?.optJSONObject(it)?.optString("reason") == "API_KEY_INVALID" } ||
+        googleStatus in setOf("UNAUTHENTICATED", "PERMISSION_DENIED") || (error?.opt("type") as? String) in setOf("authentication_error", "permission_error")
     val kind = when {
+        keyRejected -> Failure.PERMISSION
         tokenEndpoint && code in setOf("invalid_grant", "invalid_refresh_token", "token_expired", "refresh_token_expired", "refresh_token_invalidated", "refresh_token_reused") -> Failure.EXPIRED
         code == "token_expired" -> Failure.PERMISSION
         code == "subscription_sharing_usage_limit_exceeded" || status == 429 -> Failure.LIMIT
@@ -331,8 +337,22 @@ internal class Http(private val open: (java.net.URL) -> HttpsURLConnection = { i
         }
     }
 
+    // API-key destinations. Keys travel only in headers; never in a URL, diagnostic or log.
+    fun keyedJson(url: String, headers: Map<String, String>, operation: Operation): JSONObject =
+        request(url, operation, null, "application/json", null, headers = headers) { stream ->
+            val text = readLimited(stream, 2_000_000)
+            if (text.isBlank()) JSONObject() else JSONObject(text)
+        }
+
+    fun keyedGenerate(url: String, body: JSONObject, headers: Map<String, String>, operation: Operation, send:((()->Unit)->Unit)): JSONObject =
+        request(url, operation, body.toString(), "application/json", null, send = send, headers = headers, gated = true) { stream ->
+            val text = readLimited(stream, 1_000_000)
+            if (text.isBlank()) throw Problem(Failure.PROTOCOL) else JSONObject(text)
+        }
+
     private fun <T> request(url: String, operation: Operation, body: String?, contentType: String, bearer: String?,
-        onStatus: ((Int) -> T)? = null, trace: GenerationTrace? = null, send:((()->Unit)->Unit) = { it() }, read: (InputStream) -> T): T {
+        onStatus: ((Int) -> T)? = null, trace: GenerationTrace? = null, send:((()->Unit)->Unit) = { it() },
+        headers: Map<String, String> = emptyMap(), gated: Boolean = false, read: (InputStream) -> T): T {
         val uri = checkedEndpoint(url)
         operation.check()
         val connection = try { open(uri.toURL()) } catch (e: Exception) {
@@ -348,6 +368,10 @@ internal class Http(private val open: (java.net.URL) -> HttpsURLConnection = { i
             connection.readTimeout = 45000
             connection.setRequestProperty("Accept", if (url.endsWith("/responses")) "text/event-stream" else "application/json")
             if (bearer != null) connection.setRequestProperty("Authorization", "Bearer $bearer")
+            headers.forEach { (name, value) ->
+                if (value.any { it == '\r' || it == '\n' }) throw Problem(Failure.PROTOCOL)
+                connection.setRequestProperty(name, value)
+            }
             if (body != null) {
                 connection.requestMethod = "POST"
                 connection.doOutput = true
@@ -355,7 +379,7 @@ internal class Http(private val open: (java.net.URL) -> HttpsURLConnection = { i
                 val encoded=body.toByteArray(Charsets.UTF_8)
                 // Generation bodies must be sent within the consent gate, rather than queued in
                 // HttpURLConnection's default poster buffer until responseCode is requested.
-                if(trace!=null)connection.setFixedLengthStreamingMode(encoded.size)
+                if(trace!=null || gated)connection.setFixedLengthStreamingMode(encoded.size)
                 val output=connection.outputStream
                 try { send { output.use { it.write(encoded);it.flush() } } }
                 catch(e:Exception){ connection.disconnect();throw e }

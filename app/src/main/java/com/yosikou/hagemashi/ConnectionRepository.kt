@@ -155,7 +155,7 @@ internal class ConnectionRepository(
             operation.step(Stage.GENERATION) {
                 beforeRequest()
                 http.generate(body, session.getString("access"), operation) { write ->
-                    sending.write(kind, operation, expectedVersion, write)
+                    sending.write(kind, operation, expectedVersion, AiProvider.CHATGPT, write)
                 }
             }
         }

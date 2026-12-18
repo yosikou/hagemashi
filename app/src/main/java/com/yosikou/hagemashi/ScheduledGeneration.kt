@@ -102,7 +102,7 @@ class ScheduledGenerationService:JobService() {
 
 private fun automaticDue(context:Context,slot:NoticeSlot,version:Long,day:LocalDate):Boolean=synchronized(ReservationSupport.lock) {
     val cfg=SettingsStore(context).read()
-    canSendData(cfg,if(slot==NoticeSlot.MORNING)GenerationKind.MORNING else GenerationKind.EVENING) && !cfg.resumeRequired && cfg.automaticGeneration && cfg.goal!=null && cfg.modelId!=null && !goalNeedsReset(cfg,LocalDate.now()) &&
+    canSendData(cfg,if(slot==NoticeSlot.MORNING)GenerationKind.MORNING else GenerationKind.EVENING) && !cfg.resumeRequired && cfg.automaticGeneration && cfg.goal!=null && activeModel(cfg)!=null && !goalNeedsReset(cfg,LocalDate.now()) &&
         reservationDue(version,day,slot,cfg,Instant.now(),ZoneId.systemDefault(),ReservationSupport.automaticState(context))
 }
 // Return true only to retry within the still-valid local slot. Re-entry always checks the window again.
@@ -121,21 +121,21 @@ private fun executeAutomatic(context:Context,slot:NoticeSlot,version:Long,day:Lo
         val store=AnswerStore(context)
         val existing=store.loadIfPresent(answerId)
         val answer=if(existing!=null){event(ReservationEvent.AUTO_REUSED);existing}else {
-            val slug=cfg.modelId ?: run{event(ReservationEvent.JOB_SKIPPED,ReservationReason.MISSING_SETTINGS);return false}
+            val slug=activeModel(cfg) ?: run{event(ReservationEvent.JOB_SKIPPED,ReservationReason.MISSING_SETTINGS);return false}
             event(ReservationEvent.HEALTH_STARTED)
             val prepared=runBlocking { withTimeout(60000){prepareGeneration(context,cfg,Model(slug,slug),if(slot==NoticeSlot.MORNING)GenerationKind.MORNING else GenerationKind.EVENING,background=true)} }
             event(prepared.health)
             operation.check()
             if(!automaticDue(context,slot,version,day))return false
             event(ReservationEvent.CHATGPT_STARTED)
-            val raw=ConnectionRepository(context).generate(slug,prepared.review.instructions,prepared.review.input,operation,beforeRequest={if(!automaticDue(context,slot,version,day))throw java.util.concurrent.CancellationException()},kind=prepared.review.kind,expectedVersion=version)
+            val raw=generateWith(context,cfg,slug,prepared.review.instructions,prepared.review.input,operation,beforeRequest={if(!automaticDue(context,slot,version,day))throw java.util.concurrent.CancellationException()},kind=prepared.review.kind,expectedVersion=version)
             event(ReservationEvent.CHATGPT_COMPLETED)
             operation.check()
             if(!automaticDue(context,slot,version,day))return false
             val text=encouragementText(raw,prepared.review.notificationFallback)
             val saved=SavedEncouragement(answerId,Instant.now(),text.short,text.full,prepared.review.input,prepared.review.hasHealthData,
-                prepared.review.personaName,prepared.review.rows,prepared.review.kind)
-            try{operation.commit{store.save(saved)};synchronized(ReservationSupport.lock){ReservationSupport.saveOutcome(context,day,slot,version,ReservationOutcome.SAVED,answerId)};event(ReservationEvent.AUTO_SAVED)}catch(e:Exception){event(ReservationEvent.AUTO_SAVE_FAILED);throw e}
+                prepared.review.personaName,prepared.review.rows,prepared.review.kind,prepared.review.situation)
+            try{operation.commit{store.save(saved)};runCatching{EncouragementStateStore(context).commit(prepared.review.stateBefore,prepared.review.stateAfter)};synchronized(ReservationSupport.lock){ReservationSupport.saveOutcome(context,day,slot,version,ReservationOutcome.SAVED,answerId)};event(ReservationEvent.AUTO_SAVED)}catch(e:Exception){event(ReservationEvent.AUTO_SAVE_FAILED);throw e}
             saved
         }
         operation.check()

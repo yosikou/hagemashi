@@ -75,7 +75,7 @@ class EncouragementTest {
         assertEquals("full-A", restored.full)
         assertTrue(restored.hasHealthData)
         assertFalse(json.toString().contains("persona-not-stored"))
-        assertEquals(setOf("schema", "id", "generatedAt", "short", "full", "usedData", "hasHealthData", "personaName", "rows", "kind"), json.keys().asSequence().toSet())
+        assertEquals(setOf("schema", "id", "generatedAt", "short", "full", "usedData", "hasHealthData", "personaName", "rows", "kind", "situation"), json.keys().asSequence().toSet())
     }
     @Test fun laterGenerationHasADifferentIdAndCannotChangeTheEarlierSavedValue() {
         val review = ReviewedGeneration("model", "Model", "persona", "data-A", true)

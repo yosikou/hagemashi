@@ -7,7 +7,7 @@ import org.json.JSONObject
 
 internal class EncouragementText(val short: String, val full: String)
 internal class SavedEncouragement(val id: String, val generatedAt: Instant, val short: String,
-    val full: String, val usedData: String, val hasHealthData: Boolean, val personaName: String? = null, val rows: List<MeasurementRow> = emptyList(), val kind: GenerationKind = GenerationKind.MANUAL)
+    val full: String, val usedData: String, val hasHealthData: Boolean, val personaName: String? = null, val rows: List<MeasurementRow> = emptyList(), val kind: GenerationKind = GenerationKind.MANUAL, val situation: Situation = Situation.NONE)
 internal fun isAnswerId(value: String): Boolean = value.matches(Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"))
 
 // Deliberately conservative: reject numeric glyphs, kanji numbers, measurement terms, numeric words, units and health labels across supported languages.
@@ -37,11 +37,11 @@ internal fun encouragementText(answer: String, fallback: String): EncouragementT
     } catch (_: Exception) { throw Problem(Failure.PROTOCOL) }
 }
 internal fun newSavedEncouragement(text: EncouragementText, review: ReviewedGeneration, at: Instant): SavedEncouragement =
-    SavedEncouragement(UUID.randomUUID().toString(), at, text.short, text.full, review.input, review.hasHealthData, review.personaName, review.rows.toList(), review.kind)
+    SavedEncouragement(UUID.randomUUID().toString(), at, text.short, text.full, review.input, review.hasHealthData, review.personaName, review.rows.toList(), review.kind, review.situation)
 internal fun encodeEncouragement(value: SavedEncouragement): JSONObject {
     require(isAnswerId(value.id))
     return JSONObject().put("schema", 3).put("id", value.id).put("generatedAt", value.generatedAt.toString())
-        .put("short", value.short).put("full", value.full).put("usedData", value.usedData).put("hasHealthData", value.hasHealthData).put("personaName", value.personaName ?: JSONObject.NULL).put("rows", encodeRows(value.rows)).put("kind", value.kind.name)
+        .put("short", value.short).put("full", value.full).put("usedData", value.usedData).put("hasHealthData", value.hasHealthData).put("personaName", value.personaName ?: JSONObject.NULL).put("rows", encodeRows(value.rows)).put("kind", value.kind.name).put("situation", value.situation.name)
 }
 internal fun decodeEncouragement(id: String, json: JSONObject): SavedEncouragement {
     try {
@@ -50,7 +50,8 @@ internal fun decodeEncouragement(id: String, json: JSONObject): SavedEncourageme
         return SavedEncouragement(id, Instant.parse(json.getString("generatedAt")), json.optString("short", ""), full,
             json.getString("usedData"), json.getBoolean("hasHealthData"),
             json.optString("personaName").takeUnless { json.isNull("personaName") || it.isEmpty() },
-            json.optJSONArray("rows")?.let(::decodeRows).orEmpty(), json.optString("kind").takeIf { it.isNotEmpty() }?.let(GenerationKind::valueOf) ?: GenerationKind.MANUAL)
+            json.optJSONArray("rows")?.let(::decodeRows).orEmpty(), json.optString("kind").takeIf { it.isNotEmpty() }?.let(GenerationKind::valueOf) ?: GenerationKind.MANUAL,
+            json.optString("situation").takeIf { it.isNotEmpty() }?.let { v -> runCatching { Situation.valueOf(v) }.getOrNull() } ?: Situation.NONE)
     } catch (_: Exception) { throw Problem(Failure.STORAGE) }
 }
 internal fun answerNavigation(id: String, applicationId: String): String {

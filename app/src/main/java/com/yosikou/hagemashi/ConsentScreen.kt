@@ -8,7 +8,10 @@ import androidx.compose.ui.res.stringResource
     LaunchedEffect(Unit) { if(app.settings?.consentShownVersion!=DATA_CONSENT_VERSION)app.markConsentShown() }
     Page(R.string.consent_title,close) {
         SectionCard {
-            Text(stringResource(R.string.consent_body))
+            val provider=app.settings?.provider ?: AiProvider.CHATGPT
+            Text(stringResource(R.string.consent_destination,stringResource(providerName(provider))),style=MaterialTheme.typography.titleMedium)
+            if(provider==AiProvider.CHATGPT)Text(stringResource(R.string.consent_body))
+            else Text(stringResource(R.string.consent_body_api,stringResource(providerName(provider)),provider.host?.hostname.orEmpty()))
             PrivacyPolicyButton()
             val cfg=app.settings.takeUnless{app.failure}
             Text(stringResource(if(cfg==null)R.string.consent_unknown else if(hasDataConsent(cfg))R.string.consent_active else R.string.consent_inactive))

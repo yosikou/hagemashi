@@ -73,7 +73,7 @@ internal object ReservationSupport {
         if(oldVersion>=0 && oldVersion!=cfg.version(slot))cancel(context,slot,oldVersion,ReservationReason.VERSION_CHANGED)
         val today=LocalDate.now();val waiting=goalNeedsReset(cfg,today)
         val valid=!cfg.resumeRequired && cfg.slot(slot).enabled && (cfg.automaticGeneration || AnswerNotifications(context).allowed()) &&
-            (if(waiting) reminderDays(json,cfg.goalCycle).size<3 else if(cfg.automaticGeneration)cfg.goal!=null && cfg.modelId!=null else diagnosticUi() && cfg.testAnswerId?.let{runCatching{AnswerStore(context).load(it)}.isSuccess}==true)
+            (if(waiting) reminderDays(json,cfg.goalCycle).size<3 else if(cfg.automaticGeneration)cfg.goal!=null && activeModel(cfg)!=null else diagnosticUi() && cfg.testAnswerId?.let{runCatching{AnswerStore(context).load(it)}.isSuccess}==true)
         if(!valid) {
             ReservationDiagnostics.record(context,ReservationEvent.REGISTER_SKIPPED,slot,cfg.version(slot),reason=when {
                 !cfg.slot(slot).enabled->ReservationReason.SLOT_DISABLED
@@ -157,7 +157,7 @@ internal object ReservationSupport {
                     val days=reminderDays(json,cfg.goalCycle)
                     if(days.size>=3)R.string.goal_guide_limit else if(today.toString() in allReminderDays(json))R.string.goal_guide_done else R.string.goal_guide_only
                 }else if(cfg.automaticGeneration) {
-                    if(cfg.goal==null || cfg.modelId==null)R.string.automatic_missing_settings
+                    if(cfg.goal==null || activeModel(cfg)==null)R.string.automatic_missing_settings
                     else if(runOutcome(json,today,slot,cfg.version(slot)) in setOf(ReservationOutcome.SAVED,ReservationOutcome.SENDING,ReservationOutcome.POSTED,ReservationOutcome.BLOCKED,ReservationOutcome.FAILED,ReservationOutcome.UNKNOWN) &&
                         runCatching{AnswerStore(context).loadIfPresent(scheduledAnswerId(today,slot,cfg.version(slot)))}.getOrNull()==null)R.string.outcome_unreadable
                     else when(runOutcome(json,today,slot,cfg.version(slot))) {

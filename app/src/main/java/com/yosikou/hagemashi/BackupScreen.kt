@@ -40,7 +40,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
             listOf("connection" to R.string.chatgpt_settings,"health" to R.string.health_settings,"notice" to R.string.notification_settings_title,"goal" to R.string.goal_settings,"agent" to R.string.agent_settings).forEach{(route,label)->OutlinedButton(onClick={open(route)},enabled=!locked){Text(stringResource(label))}}
             Row{Checkbox(checked,onCheckedChange={checked=it},enabled=!locked);Text(stringResource(R.string.backup_resume_checked))}
             val anySlot=cfg.resumeMorning || cfg.resumeEvening
-            val ready=(!anySlot || !cfg.resumeAutomatic || (connection.ui.permitted && cfg.goal!=null && cfg.modelId!=null && (!connection.ui.modelsLoaded || connection.ui.models.any{it.slug==cfg.modelId}))) && (!anySlot || AnswerNotifications(context).allowed())
+            val ready=(!anySlot || !cfg.resumeAutomatic || (aiReady(connection.ui,cfg) && cfg.goal!=null && activeModel(cfg)!=null && !aiModelUnavailable(connection.ui,cfg))) && (!anySlot || AnswerNotifications(context).allowed())
             Button(onClick={app.change{resumeRestoredSettings(it)}},enabled=checked && ready && !locked){Text(stringResource(R.string.backup_resume))}
             if(!ready)Text(stringResource(R.string.backup_resume_needs_setup))
         }

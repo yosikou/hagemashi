@@ -13,7 +13,9 @@ internal data class AppSettings(val goal: String? = null, val goalDate: LocalDat
     val modelId: String? = null, val personas: List<Persona>, val personaId: String = "friend", val supplement: String = "",
     val morning: SlotSetting = SlotSetting(false, LocalTime.of(9,0)), val evening: SlotSetting = SlotSetting(false, LocalTime.of(20,0)),
     val automaticGeneration: Boolean = false, val testAnswerId: String? = null, val reservationVersion: Long = 0,
-    val morningVersion: Long = 0, val eveningVersion: Long = 0, val goalCycle: Long = 0, val weightUnit: WeightUnit = WeightUnit.KG, val language: AppLanguage = AppLanguage.SYSTEM, val resumeRequired:Boolean=false, val resumeMorning:Boolean=false, val resumeEvening:Boolean=false, val resumeAutomatic:Boolean=false, val consentControlsVersion:Int=0, val consentShownVersion:Int=0, val consentAcceptedVersion:Int=0) {
+    val morningVersion: Long = 0, val eveningVersion: Long = 0, val goalCycle: Long = 0, val weightUnit: WeightUnit = WeightUnit.KG, val language: AppLanguage = AppLanguage.SYSTEM, val resumeRequired:Boolean=false, val resumeMorning:Boolean=false, val resumeEvening:Boolean=false, val resumeAutomatic:Boolean=false, val consentControlsVersion:Int=0, val consentShownVersion:Int=0, val consentAcceptedVersion:Int=0,
+    val goalDirection: GoalDirection? = null, val milestoneStep: MilestoneStep = MilestoneStep.ONE, val theme: AppTheme = AppTheme.SOFT,
+    val provider: AiProvider = AiProvider.CHATGPT, val apiModel: String? = null, val consentProvider: AiProvider? = null) {
     fun persona(): Persona = personas.single { it.id == personaId }
     fun slot(slot: NoticeSlot): SlotSetting = if(slot == NoticeSlot.MORNING) morning else evening
     fun version(slot: NoticeSlot): Long = if(slot == NoticeSlot.MORNING) morningVersion else eveningVersion
@@ -46,6 +48,8 @@ internal fun encodeSettings(value: AppSettings): JSONObject = JSONObject().put("
     .put("eveningEnabled", value.evening.enabled).put("eveningTime", value.evening.time.toString())
     .put("morningVersion", value.morningVersion).put("eveningVersion", value.eveningVersion).put("goalCycle", value.goalCycle).put("testAnswerId", value.testAnswerId ?: JSONObject.NULL)
     .put("automaticGeneration",value.automaticGeneration).put("reservationVersion", value.reservationVersion)
+    .put("goalDirection", value.goalDirection?.name ?: JSONObject.NULL).put("milestoneStep", value.milestoneStep.name).put("theme", value.theme.name)
+    .put("provider", value.provider.name).put("apiModel", value.apiModel ?: JSONObject.NULL).put("consentProvider", value.consentProvider?.name ?: JSONObject.NULL)
 internal fun decodeSettings(json: JSONObject, defaults: List<Persona>): AppSettings {
     if (!json.has("schema")) { require(json.keys().asSequence().toSet() == setOf("host")); return AppSettings(personas = defaults) }
     require(json.getInt("schema") in 1..2)
@@ -66,15 +70,23 @@ internal fun decodeSettings(json: JSONObject, defaults: List<Persona>): AppSetti
         personas=personas, personaId=selected, supplement=json.optString("supplement"), morning=morning, evening=evening,
         automaticGeneration=json.optBoolean("automaticGeneration"), testAnswerId=json.optString("testAnswerId").takeUnless { json.isNull("testAnswerId") || it.isEmpty() }?.also { require(isAnswerId(it)) },
         reservationVersion=json.optLong("reservationVersion"), morningVersion=if(legacy) json.optLong("reservationVersion") else json.optLong("morningVersion"),
-        eveningVersion=json.optLong("eveningVersion"), goalCycle=json.optLong("goalCycle")).also { require(it.validTimes()) }
+        eveningVersion=json.optLong("eveningVersion"), goalCycle=json.optLong("goalCycle"),
+        goalDirection=json.optString("goalDirection").takeUnless { json.isNull("goalDirection") || it.isEmpty() }?.let { v -> runCatching { GoalDirection.valueOf(v) }.getOrNull() },
+        milestoneStep=runCatching { MilestoneStep.valueOf(json.optString("milestoneStep", "ONE")) }.getOrDefault(MilestoneStep.ONE),
+        theme=runCatching { AppTheme.valueOf(json.optString("theme", "SOFT")) }.getOrDefault(AppTheme.SOFT),
+        provider=runCatching { AiProvider.valueOf(json.optString("provider", "CHATGPT")) }.getOrDefault(AiProvider.CHATGPT),
+        apiModel=json.optString("apiModel").takeUnless { json.isNull("apiModel") || it.isEmpty() }?.takeIf(::validApiModel),
+        consentProvider=json.optString("consentProvider").takeUnless { json.isNull("consentProvider") || it.isEmpty() }?.let { v -> runCatching { AiProvider.valueOf(v) }.getOrNull() }).also { require(it.validTimes()) }
 
 }
 internal enum class HomeAction { SET_GOAL, RESET_GOAL, CONNECT, SELECT_AGENT, GENERATE }
+// The model used by the chosen destination: the ChatGPT account's model, or the API key's model.
+internal fun activeModel(settings: AppSettings): String? = if (settings.provider == AiProvider.CHATGPT) settings.modelId else settings.apiModel
 internal fun homeAction(settings: AppSettings, connected: Boolean, modelUnavailable: Boolean, today: LocalDate): HomeAction = when {
     settings.goal == null -> HomeAction.SET_GOAL
     !settings.maintaining && settings.goalDate?.isBefore(today) == true -> HomeAction.RESET_GOAL
     !connected -> HomeAction.CONNECT
-    settings.modelId == null || modelUnavailable -> HomeAction.SELECT_AGENT
+    activeModel(settings) == null || modelUnavailable -> HomeAction.SELECT_AGENT
     else -> HomeAction.GENERATE
 }
 

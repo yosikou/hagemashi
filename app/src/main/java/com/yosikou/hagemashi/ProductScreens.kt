@@ -5,6 +5,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -33,21 +35,20 @@ internal fun Page(title: Int, back: () -> Unit, titleText:String?=null, content:
 @Composable
 internal fun HomeScreen(app: AppViewModel, connection: ConnectionViewModel, settings: (String) -> Unit,
     generate: () -> Unit, detail: (String) -> Unit) {
+    val zone = ZoneId.systemDefault()
+    val today = LocalDate.now(zone)
+    val locale = LocalAppLocale.current
     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Text(stringResource(R.string.home_name), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+            Column(Modifier.weight(1f)) {
+                Text(localizedDay(today, locale), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.home_name), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
+            }
             TextButton(onClick = { settings("history") }) { Text(stringResource(R.string.history_title)) }
             IconButton(onClick = { settings("settings") }) { Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.settings_title)) }
         }
-        SectionCard {
-            Text(stringResource(R.string.home_latest), style = MaterialTheme.typography.titleMedium)
-            app.latest?.let { answer ->
-                Text(notificationShort(answer.short, stringResource(R.string.notification_fallback)), style = MaterialTheme.typography.titleLarge)
-                AnswerMetadata(answer)
-                TextButton(onClick = { detail(answer.id) }) { Text(stringResource(R.string.read_full)) }
-            } ?: Text(stringResource(R.string.no_encouragement))
-        }
+        EncouragementHero(app.latest, today, zone, detail)
         val cfg = app.settings
         if (cfg == null) Text(stringResource(R.string.loading))
         if (app.failure) {
@@ -56,43 +57,36 @@ internal fun HomeScreen(app: AppViewModel, connection: ConnectionViewModel, sett
         }
         if (cfg != null) {
             if(cfg.resumeRequired)OutlinedButton(onClick={settings("backup")}){Text(stringResource(R.string.backup_resume_title))}
-            val action = homeAction(cfg, connection.ui.permitted,
-                (cfg.modelId != null && connection.ui.unavailableModel == cfg.modelId) || (connection.ui.modelsLoaded && connection.ui.models.none { it.slug == cfg.modelId }), LocalDate.now())
+            val action = homeAction(cfg, aiReady(connection.ui, cfg), aiModelUnavailable(connection.ui, cfg), LocalDate.now())
+            val api = cfg.provider != AiProvider.CHATGPT
             Button(onClick = { when (action) {
                 HomeAction.SET_GOAL, HomeAction.RESET_GOAL -> settings("goal")
-                HomeAction.CONNECT -> settings("connection")
-                HomeAction.SELECT_AGENT -> settings("agent")
+                HomeAction.CONNECT -> settings(if (api) "ai-provider" else "connection")
+                HomeAction.SELECT_AGENT -> settings(if (api) "ai-provider" else "agent")
                 HomeAction.GENERATE -> generate()
             } }, enabled = !app.saving && !connection.ui.busy && !app.failure, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
                 Text(stringResource(when (action) {
                     HomeAction.SET_GOAL -> R.string.set_goal
                     HomeAction.RESET_GOAL -> R.string.reset_goal
-                    HomeAction.CONNECT -> R.string.connect_chatgpt
+                    HomeAction.CONNECT -> if (api) R.string.connect_api else R.string.connect_chatgpt
                     HomeAction.SELECT_AGENT -> R.string.select_agent
                     HomeAction.GENERATE -> R.string.manual_create
                 }))
             }
-            OutlinedButton(onClick={if(hasDataConsent(cfg))settings("manual-review")else settings("consent")},enabled=!connection.ui.busy){Text(stringResource(R.string.consent_review_optional))}
-            SectionCard {
-                Text(stringResource(R.string.home_weight), style = MaterialTheme.typography.titleMedium)
-                val weight = app.weight
-                if (weight == null) Text(stringResource(R.string.home_weight_missing)) else {
-                    Text(stringResource(R.string.weight_value_unit, localizedNumber(cfg.weightUnit.display(weight.value.toString()),LocalAppLocale.current,2), cfg.weightUnit.symbol), style = MaterialTheme.typography.headlineMedium)
-                    Text(stringResource(R.string.health_measured_at, measurementDisplayTime(weight.measuredAt.toString(), ZoneId.systemDefault(),LocalAppLocale.current).orEmpty()), style = MaterialTheme.typography.bodyMedium)
-                    cfg.goal?.toDoubleOrNull()?.let { target -> Text(stringResource(R.string.goal_difference_unit, localizedNumber(cfg.weightUnit.display(java.math.BigDecimal.valueOf(weight.value).subtract(java.math.BigDecimal.valueOf(target)).toPlainString()),LocalAppLocale.current,2), cfg.weightUnit.symbol)) }
-                }
-                cfg.goal?.let { Text(stringResource(R.string.goal_value_unit, localizedNumber(cfg.weightUnit.display(it),LocalAppLocale.current,2), cfg.weightUnit.symbol)) }
-                TextButton(onClick = { settings("health") }) { Text(stringResource(R.string.health_settings)) }
-            }
-            if (!cfg.maintaining && cfg.goal != null && app.weight?.let { it.value <= cfg.goal.toDouble() } == true) {
+            OutlinedButton(onClick={if(hasDataConsent(cfg))settings("manual-review")else settings("consent")},enabled=!connection.ui.busy,modifier=Modifier.fillMaxWidth()){Text(stringResource(R.string.consent_review_optional))}
+            val summary = remember(cfg, app.weights, app.encouragementState, today) { weightSummary(cfg, app.weights, zone, app.encouragementState, today) }
+            WeightTiles(app.weight, summary, cfg, zone)
+            GoalProgressCard(summary, cfg)
+            WeightGraphCard(summary, today) { settings("health") }
+            val direction = summary.direction ?: GoalDirection.LOSE
+            if (!cfg.maintaining && cfg.goal != null && summary.average?.let { if (direction == GoalDirection.LOSE) it <= cfg.goal.toDouble() else it >= cfg.goal.toDouble() } == true) {
                 SectionCard {
                     Text(stringResource(R.string.goal_reached))
                     OutlinedButton(onClick = { app.change { it.copy(maintaining = true, goalDate = null) } }, enabled = !app.saving) { Text(stringResource(R.string.goal_maintain)) }
                     OutlinedButton(onClick = { settings("goal") }) { Text(stringResource(R.string.goal_review)) }
                 }
             }
-            if (cfg.maintaining) Text(stringResource(R.string.goal_maintaining))
-            if(goalNeedsReset(cfg,LocalDate.now()) && connection.ui.permitted && cfg.modelId!=null) {
+            if(goalNeedsReset(cfg,LocalDate.now()) && aiReady(connection.ui,cfg) && activeModel(cfg)!=null) {
                 Text(stringResource(R.string.goal_wait_manual_notice))
                 OutlinedButton(onClick=generate,enabled=!app.saving && !connection.ui.busy){Text(stringResource(R.string.manual_while_waiting))}
             }
@@ -105,8 +99,8 @@ internal fun SettingsMenu(open: (String) -> Unit, back: () -> Unit) {
         PrivacyPolicyButton()
         AdvertisingPrivacyOptions()
         listOf(
-            R.string.settings_encouragement_group to listOf("goal" to R.string.goal_settings, "units" to R.string.weight_unit_title, "language" to R.string.language_title, "backup" to R.string.backup_title, "agent" to R.string.agent_settings, "personas" to R.string.persona_settings),
-            R.string.settings_connections_group to listOf("consent" to R.string.consent_title, "connection" to R.string.chatgpt_settings, "health" to R.string.health_settings),
+            R.string.settings_encouragement_group to listOf("goal" to R.string.goal_settings, "theme" to R.string.theme_title, "units" to R.string.weight_unit_title, "language" to R.string.language_title, "backup" to R.string.backup_title, "agent" to R.string.agent_settings, "personas" to R.string.persona_settings),
+            R.string.settings_connections_group to listOf("ai-provider" to R.string.provider_title, "consent" to R.string.consent_title, "connection" to R.string.chatgpt_settings, "health" to R.string.health_settings),
             R.string.notification_settings_title to listOf("notice" to R.string.notification_settings_title),
             R.string.settings_diagnostics_group to listOf("probes" to R.string.open_probes, "reservation-diagnostics" to R.string.reservation_diagnostics, "dummy-generation" to R.string.diagnostic_generation)
         ).forEach { (heading, entries) ->
@@ -126,26 +120,58 @@ internal fun GoalSettings(app: AppViewModel, cfg: AppSettings, back: () -> Unit)
     var goal by remember(cfg.goal, cfg.weightUnit, locale) { mutableStateOf(initial) }
     var date by remember(cfg.goalDate) { mutableStateOf(cfg.goalDate) }
     var invalid by remember { mutableStateOf(false) }
+    // null means "keep": the existing maintaining flag. Older settings infer the direction from the latest weight.
+    val inferred = cfg.goalDirection ?: remember(cfg, app.weights, app.encouragementState) {
+        weightSummary(cfg.copy(maintaining = false), app.weights, java.time.ZoneId.systemDefault(), app.encouragementState, LocalDate.now()).direction
+    } ?: GoalDirection.LOSE
+    var direction by remember(cfg.maintaining, cfg.goalDirection) { mutableStateOf<GoalDirection?>(if (cfg.maintaining) null else inferred) }
     val context = LocalContext.current
     Page(R.string.goal_settings, back) {
         SectionCard {
+            Text(stringResource(R.string.goal_direction_title), style = MaterialTheme.typography.titleMedium)
+            listOf<Pair<GoalDirection?,Int>>(GoalDirection.LOSE to R.string.goal_direction_lose, GoalDirection.GAIN to R.string.goal_direction_gain, null to R.string.goal_direction_keep).forEach { (value, label) ->
+                Row(Modifier.fillMaxWidth().selectable(selected = direction == value, enabled = !app.saving, role = Role.RadioButton) { direction = value },
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    RadioButton(selected = direction == value, onClick = null)
+                    Text(stringResource(label), Modifier.padding(start = 8.dp))
+                }
+            }
+            if (direction == null) Text(stringResource(R.string.goal_keep_help), style = MaterialTheme.typography.bodyMedium)
+        }
+        SectionCard {
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(goal, { goal = it }, label = { Text(stringResource(R.string.goal_input)) }, modifier=Modifier.weight(1f),
+                OutlinedTextField(goal, { goal = it }, label = { Text(stringResource(if (direction == null) R.string.goal_keep_input else R.string.goal_input)) }, modifier=Modifier.weight(1f),
                     singleLine=true, isError=invalid, keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(keyboardType=androidx.compose.ui.text.input.KeyboardType.Decimal))
                 Text(cfg.weightUnit.symbol)
             }
-            Text(date?.let { localizedDay(it,locale) } ?: stringResource(R.string.goal_no_deadline))
-            OutlinedButton(onClick = {
-                val selected=date ?: LocalDate.now()
-                android.app.DatePickerDialog(context, { _, y, m, d -> date=LocalDate.of(y,m+1,d) }, selected.year,selected.monthValue-1,selected.dayOfMonth).show()
-            }) { Text(stringResource(R.string.goal_choose_deadline)) }
-            if(date!=null) TextButton(onClick={date=null}){Text(stringResource(R.string.goal_clear_deadline))}
+            if (direction != null) {
+                Text(date?.let { localizedDay(it,locale) } ?: stringResource(R.string.goal_no_deadline))
+                OutlinedButton(onClick = {
+                    val selected=date ?: LocalDate.now()
+                    android.app.DatePickerDialog(context, { _, y, m, d -> date=LocalDate.of(y,m+1,d) }, selected.year,selected.monthValue-1,selected.dayOfMonth).show()
+                }) { Text(stringResource(R.string.goal_choose_deadline)) }
+                if(date!=null) TextButton(onClick={date=null}){Text(stringResource(R.string.goal_clear_deadline))}
+            }
             if (invalid) Text(stringResource(R.string.goal_invalid))
             Button(onClick = {
                 val value=if(goal==initial && cfg.goal!=null)cfg.goal else localizedWeightInput(goal,cfg.weightUnit,locale); invalid=value==null
-                if(value!=null) app.change { it.copy(goal=value, goalDate=date, maintaining=false) }
+                val chosen=direction
+                if(value!=null) app.change { if (chosen == null) it.copy(goal=value, goalDate=null, maintaining=true) else it.copy(goal=value, goalDate=date, maintaining=false, goalDirection=chosen) }
             }, enabled = !app.saving) { Text(stringResource(R.string.save_settings)) }
             SettingsStatus(app)
+        }
+        SectionCard {
+            Text(stringResource(R.string.milestone_title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.milestone_help), style = MaterialTheme.typography.bodyMedium)
+            MilestoneStep.entries.forEach { step ->
+                Row(Modifier.fillMaxWidth().selectable(selected = cfg.milestoneStep == step, enabled = !app.saving, role = Role.RadioButton) { app.change { it.copy(milestoneStep = step) } },
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    RadioButton(selected = cfg.milestoneStep == step, onClick = null)
+                    Text(if (step == MilestoneStep.OFF) stringResource(R.string.milestone_off)
+                        else stringResource(R.string.milestone_value, localizedNumber(java.math.BigDecimal.valueOf(if (cfg.weightUnit == WeightUnit.KG) step.kg else step.lb).stripTrailingZeros().toPlainString(), locale, 1), cfg.weightUnit.symbol),
+                        Modifier.padding(start = 8.dp))
+                }
+            }
         }
     }
 }
@@ -236,7 +262,8 @@ internal fun NotificationSettings(app: AppViewModel, cfg: AppSettings, back: () 
         if(cfg.resumeRequired)Text(stringResource(R.string.backup_setup_guide))
         SectionCard {
             Text(stringResource(if(diagnosticUi())R.string.automatic_title else R.string.product_automatic_title),style=MaterialTheme.typography.titleMedium)
-            Text(stringResource(if(diagnosticUi())R.string.automatic_notice else R.string.product_automatic_notice))
+            Text(when { diagnosticUi() -> stringResource(R.string.automatic_notice); cfg.provider == AiProvider.CHATGPT -> stringResource(R.string.product_automatic_notice)
+                else -> stringResource(R.string.product_automatic_notice_api, stringResource(providerName(cfg.provider))) })
             Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
                 Switch(cfg.automaticGeneration,onCheckedChange={enabled->app.change{if(!enabled || hasDataConsent(it))it.copy(automaticGeneration=enabled)else it}},enabled=!app.saving && !cfg.resumeRequired && hasDataConsent(cfg))
                 Text(stringResource(R.string.automatic_enabled))
