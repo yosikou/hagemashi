@@ -356,7 +356,6 @@
     <string name="ads_privacy_options">Datenschutzoptionen für Werbung</string>
     <string name="ads_privacy_unavailable">Werbeberechtigung nicht überprüfbar. Anzeigen werden nicht geladen. Die Antwort bleibt lesbar.</string>
     <string name="ads_privacy_checking">Es wird geprüft, ob Anzeigen angefordert werden können…</string>
-    <string name="ads_privacy_confirmed">Anzeigen können angefordert werden.</string>
     <string name="ads_privacy_blocked">Derzeit können keine Anzeigen angefordert werden.</string>
     <string name="ads_privacy_error">Fehler bei der Werbeeinwilligung (UMP %1$d)</string>
     <string name="ads_privacy_update_failed">Die Informationen zur Werbeeinwilligung konnten nicht aktualisiert werden.</string>

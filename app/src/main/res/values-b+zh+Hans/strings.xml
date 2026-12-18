@@ -356,7 +356,6 @@
     <string name="ads_privacy_options">广告隐私选项</string>
     <string name="ads_privacy_unavailable">无法确认广告请求条件，不会加载广告。仍可阅读回答。</string>
     <string name="ads_privacy_checking">正在检查能否请求广告…</string>
-    <string name="ads_privacy_confirmed">可以请求广告。</string>
     <string name="ads_privacy_blocked">目前无法请求广告。</string>
     <string name="ads_privacy_error">广告同意检查错误（UMP %1$d）</string>
     <string name="ads_privacy_update_failed">无法更新广告同意信息。</string>

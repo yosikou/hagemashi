@@ -229,23 +229,26 @@ internal fun AdvertisingPrivacyOptions() {
     }
 
     val failure = controller.failure
-    val showStatus = controller.userRequested || failure != null ||
+    val showRecovery = (busy && controller.userRequested) || failure != null ||
         status == AdConsentCheck.FAILED || status == AdConsentCheck.ADS_UNAVAILABLE
-    if (showStatus) {
+    if (showRecovery) {
         val message = when (status) {
             AdConsentCheck.CHECKING -> stringResource(R.string.ads_privacy_checking)
-            AdConsentCheck.ADS_ALLOWED -> stringResource(
-                if (failure?.step == AdConsentStep.UPDATE) R.string.ads_privacy_cached
-                else R.string.ads_privacy_confirmed
-            )
+            AdConsentCheck.ADS_ALLOWED -> if (failure?.step == AdConsentStep.UPDATE) {
+                stringResource(R.string.ads_privacy_cached)
+            } else null
             AdConsentCheck.ADS_UNAVAILABLE -> stringResource(R.string.ads_privacy_blocked)
             AdConsentCheck.FAILED -> stringResource(R.string.ads_privacy_unavailable)
-            AdConsentCheck.NOT_STARTED -> return
+            AdConsentCheck.NOT_STARTED -> null
         }
-        Text(message, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-        controller.notice?.let {
-            Text(stringResource(it), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        message?.let {
+            Text(it, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         }
+    }
+    controller.notice?.let {
+        Text(stringResource(it), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+    }
+    if (showRecovery) {
         failure?.let {
             Text(stringResource(it.step.failureMessage))
             it.reason?.let { reason -> Text(stringResource(reason)) }

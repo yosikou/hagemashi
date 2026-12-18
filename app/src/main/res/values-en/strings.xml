@@ -356,7 +356,6 @@
     <string name="ads_privacy_options">Advertising privacy options</string>
     <string name="ads_privacy_unavailable">Ad permission could not be verified. Ads will not load. You can still read the answer.</string>
     <string name="ads_privacy_checking">Checking whether ads can be requested…</string>
-    <string name="ads_privacy_confirmed">Ads can be requested.</string>
     <string name="ads_privacy_blocked">Ads cannot be requested at this time.</string>
     <string name="ads_privacy_error">Ad consent error (UMP %1$d)</string>
     <string name="ads_privacy_update_failed">Ad consent information could not be updated.</string>

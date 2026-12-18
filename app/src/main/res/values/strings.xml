@@ -489,7 +489,6 @@
     <string name="ads_privacy_options">広告のプライバシー設定</string>
     <string name="ads_privacy_unavailable">広告の利用条件を確認できないため、広告を読み込みません。本文は引き続き読めます。</string>
     <string name="ads_privacy_checking">広告の利用条件を確認しています…</string>
-    <string name="ads_privacy_confirmed">広告をリクエストできます。</string>
     <string name="ads_privacy_blocked">現在、広告はリクエストできません。</string>
     <string name="ads_privacy_error">広告の同意確認エラー（UMP %1$d）</string>
     <string name="ads_privacy_update_failed">広告の同意情報を更新できませんでした。</string>

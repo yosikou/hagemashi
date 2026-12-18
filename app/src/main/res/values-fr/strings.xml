@@ -356,7 +356,6 @@
     <string name="ads_privacy_options">Confidentialité des annonces</string>
     <string name="ads_privacy_unavailable">Les conditions publicitaires ne peuvent pas être vérifiées. Aucune annonce ne sera chargée. La réponse reste lisible.</string>
     <string name="ads_privacy_checking">Vérification des conditions de diffusion des annonces…</string>
-    <string name="ads_privacy_confirmed">Les annonces peuvent être demandées.</string>
     <string name="ads_privacy_blocked">Les annonces ne peuvent pas être demandées actuellement.</string>
     <string name="ads_privacy_error">Erreur de consentement publicitaire (UMP %1$d)</string>
     <string name="ads_privacy_update_failed">Impossible de mettre à jour les informations de consentement publicitaire.</string>
