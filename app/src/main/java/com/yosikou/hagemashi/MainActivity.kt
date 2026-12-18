@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 
 class MainActivity : ComponentActivity() {
+    private lateinit var backup: BackupViewModel
     private lateinit var personaShare: PersonaShareViewModel
     private lateinit var history: HistoryViewModel
     private lateinit var modePreview: ModePreviewViewModel
@@ -54,6 +55,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ReservationDiagnostics.record(this,ReservationEvent.APP_OPEN)
+        backup = ViewModelProvider(this)[BackupViewModel::class.java]
         personaShare = ViewModelProvider(this)[PersonaShareViewModel::class.java]
         history = ViewModelProvider(this)[HistoryViewModel::class.java]
         modePreview = ViewModelProvider(this)[ModePreviewViewModel::class.java]
@@ -63,13 +65,17 @@ class MainActivity : ComponentActivity() {
         health = ViewModelProvider(this)[HealthConnectViewModel::class.java]
         manual = ViewModelProvider(this)[ManualGenerationViewModel::class.java]
         details = ViewModelProvider(this)[AnswerDetailViewModel::class.java]
-        detailId = answerId(intent) ?: savedInstanceState?.getString("detailId")?.takeIf(::isAnswerId)
+        detailId = AnswerNotificationActivity.consume(intent, packageName) ?: savedInstanceState?.getString("detailId")?.takeIf(::isAnswerId)
         goalReview = isGoalReviewNavigation(intent?.action,intent?.dataString,packageName)
         if(goalReview) detailId=null
         healthPrivacy = isHealthPrivacyIntent(intent)
         if (healthPrivacy) detailId = null
         setContent {
             var route by rememberSaveable { mutableStateOf("home") }
+            var consentPrompt by rememberSaveable { mutableStateOf(false) }
+            LaunchedEffect(route,app.settings?.consentShownVersion) {
+                if(route in setOf("settings","goal","units","language","backup","agent","personas","connection","health","notice","probes","reservation-diagnostics","dummy-generation","persona-comparison") && app.settings?.let{it.consentShownVersion!=DATA_CONSENT_VERSION}==true)consentPrompt=true
+            }
             LaunchedEffect(goalReview) {
                 if(goalReview) { route="goal";detailId=null;goalReview=false;setIntent(Intent(this@MainActivity,MainActivity::class.java)) }
             }
@@ -84,13 +90,17 @@ class MainActivity : ComponentActivity() {
             }
             LanguageContent(app.settings?.language ?: savedLanguage(this@MainActivity)) {
             androidx.compose.runtime.CompositionLocalProvider(LocalWeightUnit provides (app.settings?.weightUnit ?: WeightUnit.KG)) {
+            AdvertisingPrivacyHost {
             HagemashiTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     val selectedDetail = detailId
                     if (selectedDetail != null) AnswerDetailScreen(selectedDetail, details) { closeDetail() }
                     else if (healthPrivacy) HealthPrivacyScreen { healthPrivacy = false }
+                    else if(consentPrompt) ConsentScreen(app,close={consentPrompt=false})
                     else when (route) {
-                        "home" -> HomeScreen(app, model, { route = it }, { route = "manual" }, { detailId = it })
+                        "home" -> HomeScreen(app, model, { route = it }, { route = if(app.settings?.let(::hasDataConsent)==true) "manual" else "consent" }, { detailId = it })
+                        "backup" -> BackupScreen(backup,app,model,{route=it}) { route="settings" }
+                        "consent" -> ConsentScreen(app) { route="settings" }
                         "settings" -> SettingsMenu({ route = it }) { route = "home" }
                         "connection" -> ConnectionScreen(model, { route = "settings" }) {
                             runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://chatgpt.com/settings/usage"))) }
@@ -102,7 +112,7 @@ class MainActivity : ComponentActivity() {
                         "reservation-diagnostics" -> if(diagnosticUi()) ReservationDiagnosticScreen { route = "settings" } else SettingsMenu({route=it}){route="home"}
                         "probes" -> if(diagnosticUi()) ProbeScreen(probes) { route = "settings" } else SettingsMenu({route=it}){route="home"}
                         "dummy-generation" -> if(diagnosticUi()) DiagnosticGenerationScreen(model){route="settings"} else SettingsMenu({route=it}){route="home"}
-                        "manual" -> ManualGenerationScreen(manual, model, app.settings, lifecycle, openDetail = { detailId = it }) { route = "home"; app.refresh() }
+                        "manual", "manual-review" -> ManualGenerationScreen(manual, model, app.settings, lifecycle, autoStart=route=="manual", consent={route="consent"}, openDetail = { detailId = it }) { route = "home"; app.refresh() }
                         else -> app.settings?.let { cfg -> when (route) {
                             "language" -> LanguageSettings(app,cfg) { route="settings" }
                             "units" -> WeightUnitSettings(app, cfg) { route = "settings" }
@@ -120,6 +130,7 @@ class MainActivity : ComponentActivity() {
         }
         }
         }
+        }
     }
 
     override fun onStart() { super.onStart(); ReservationDiagnostics.record(this,ReservationEvent.APP_VISIBLE); model.setForeground(true); probes.setForeground(true) }
@@ -129,7 +140,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        answerId(intent)?.let { detailId = it }
+        AnswerNotificationActivity.consume(intent, packageName)?.let { detailId = it }
         if(isGoalReviewNavigation(intent.action,intent.dataString,packageName)){detailId=null;goalReview=true}
         if (isHealthPrivacyIntent(intent)) { detailId = null; healthPrivacy = true }
     }
@@ -139,8 +150,6 @@ class MainActivity : ComponentActivity() {
         super.onSaveInstanceState(outState)
     }
     private fun closeDetail() { detailId = null; setIntent(Intent(this, MainActivity::class.java)) }
-    private fun answerId(intent: Intent?): String? = answerIdFromNavigation(intent?.action, intent?.dataString, packageName)
-
     private fun isHealthPrivacyIntent(intent: Intent?): Boolean = intent?.action in setOf(
         "androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE", "android.intent.action.VIEW_PERMISSION_USAGE")
 }
@@ -262,6 +271,7 @@ private fun visibilityText(visibility: AppVisibility): Int = when (visibility) {
 }
 
 internal fun failureText(failure: Failure): Int = when (failure) {
+    Failure.CONSENT -> R.string.consent_required
     Failure.NETWORK -> R.string.error_network
     Failure.PROTOCOL -> R.string.error_protocol
     Failure.IDENTITY -> R.string.error_identity

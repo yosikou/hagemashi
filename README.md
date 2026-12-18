@@ -3,6 +3,35 @@
 Kotlin / Jetpack Compose の単一Activityアプリです。このブランチは実データでの手動生成に、生成済み回答の検証通知と保存済み詳細画面を追加した検証版です。
 Android 8.0（API 26）以上に対応し、Android Studioは不要です。
 
+## プライバシーポリシー
+
+[6言語のポリシー本文](docs/privacy.html)と[実装との照合・公式資料・GitHub Pages設定・Android確認手順](docs/privacy-policy-review.md)。公開予定URLは `https://yosikou.github.io/hagemashi/privacy.html` です。設定、OpenAI送信同意、Health Connectの説明画面から同じページを開きます。Pagesの有効化・公開・PRのマージは利用者の確認後に行います。公開用問い合わせ先は `yosikou.createapp@gmail.com` です。
+
+## Google Playクローズドテスト用AAB
+
+[アップロード鍵の登録、署名済みAAB、現行API要件、Androidだけの提出・移行手順](docs/play-closed-test-aab.md)。packageはcom.yosikou.hagemashi、初回提出はversionCode2／1.0.1、targetSdk36、テスト広告です。専用アップロード鍵を登録してから Play signed AAB の成功した Artifact を取得します。診断APK署名とは区別し、Playへのアップロード・配信は利用者が行います。
+
+リポジトリの所有者は、署名ワークフローの変更をマージする前か、マージ直後に次の順で移行します。未作成の Environment をワークフローが参照すると、GitHub はブランチ制限のない Environment を自動作成します。リポジトリ secret は削除するまで Environment 外のワークフローからも参照できます。[GitHub の Environment 設定](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments)
+
+1. **Settings → Environments** で `release` を作成し、デプロイを許可するブランチを `main` と `release/*` に制限します。GitHub の `*` は `/` をまたがないため、より深い階層を使う場合は `release/*/*` など必要な深さだけ追加します。必要に応じて承認者を設定します。
+2. 既存のアップロード鍵の復旧用ファイルを使い、`release` Environment の secret `HAGEMASHI_UPLOAD_SIGNING_BUNDLE` に同じ鍵を登録します。
+3. 登録時に表示された公開証明書の SHA-256 を、Play Console の **アプリの完全性 → アップロード鍵の証明書**に表示される SHA-256 と照合します。
+4. 一致を確認してから、リポジトリ側の secret `HAGEMASHI_UPLOAD_SIGNING_BUNDLE` を削除します。
+
+## AdMobのビルド設定
+
+[公開用ID・テストAAB・UMP・作成／確認手順](docs/admob-release-config.md)。debug／diagnosticは常にテスト広告。releaseも既定はテスト広告で、`-Phagemashi.releaseAds=production` を明示したreleaseだけ本番IDを使います。`off` はSDKなしです。本番では広告の可否をUMPで確認し、OpenAIの同意は流用しません。公開・本番配信開始は行いません。
+
+[先行PRのテストバナー仕様](docs/admob-test-banner.md)の表示処理を共通化しています。
+
+## OpenAIへのデータ送信同意
+
+[同意・送信直前の制御・更新と復元・Android試験](docs/openai-data-consent.md)。設定の初回表示で説明し、明示的な同意後だけ手動・朝夜の生成を許可します。手動のデータ確認は任意です。更新・復元では自動生成をオフにし、同意と有効状態をバックアップから引き継ぎません。
+
+## 機種変更用バックアップ
+
+[暗号化形式・原子的な復元・Google DriveでのAndroid試験](docs/backup-restore.md)。設定→バックアップと復元で、設定と任意の履歴をパスフレーズで暗号化して移せます。認証・OS権限・実行待ち予約は移さず、復元後は明示的に再開するまで朝夜予約を停止します。
+
 ## 人格1人の共有
 
 [JSONの形式・制限・Android試験](docs/persona-sharing.md)。設定→人格から1人の名前とプロンプトを標準ファイル選択画面で保存・読み込みできます。取り込みは全文確認後に新しいカスタム人格として追加し、選択や既存人格を上書きしません。
@@ -91,7 +120,7 @@ hagemashiの独自コード・ドキュメントは [MIT License](LICENSE) で�
 5. ZIPを展開して `app-debug.apk` を開きます。必要に応じてブラウザやファイル管理アプリの「不明なアプリのインストール」を許可します。
 
 main取り込み後はActions → Android debug APK → Run workflowからブランチを選んで手動実行もできます。
-PR作成時・PR更新時と各ブランチへのpushでも自動実行します。Actionsが無効な場合はリポジトリ設定で有効にしてください。
+PR作成時・PR更新時と各ブランチへのpushでも自動実行します。継続署名鍵を使うAPKはPRとmainへのpushで生成されます。同じリポジトリからのPRなど、署名鍵が利用できる実行でArtifactを取得してください。その他のブランチへのpushと手動実行はチェックとビルド用です。Actionsが無効な場合はリポジトリ設定で有効にしてください。
 Artifactsは14日間保持します。期限切れの場合は再実行してください。
 
 ビルドはGitHubのLinuxランナーで行うため、Android端末にJDK・SDKを入れる必要はありません。
@@ -99,6 +128,8 @@ CIはUbuntu 24.04ランナーに導入済みのAndroid SDKを利用します。
 CIで配布するAPKは所有者が登録するActions Secretの同じ診断署名鍵を継続利用します。配布用のリリース鍵ではありません。過去の自動生成鍵で署名した通常版へは上書きできないため、既存版を削除せず、別applicationIdの診断版を併存させてください。鍵の再生成は更新不能につながるため行わず、[鍵の準備と試験手順](docs/network-probe-test.md)を参照してください。
 
 ## 採用バージョンと互換性
+
+バックアップにはAPI26以上の [PBKDF2WithHmacSHA256](https://developer.android.com/reference/javax/crypto/SecretKeyFactory) とAES/GCM、[Files.moveのATOMIC_MOVE](https://developer.android.com/reference/java/nio/file/Files#move(java.nio.file.Path,%20java.nio.file.Path,%20java.nio.file.CopyOption...)) を使用します。Android標準のStorage Access FrameworkからDrive等を選び、Google SDKや追加の権限・依存・ツールチェーン更新はありません。
 
 通知はAPI26以上の標準NotificationChannelと、API33以上のPOST_NOTIFICATIONSを使用します。通知・暗号化保存のための新しいライブラリ依存やツールチェーン更新はありません。
 
@@ -110,15 +141,21 @@ CIで配布するAPKは所有者が登録するActions Secretの同じ診断署�
 | Kotlin / Compose compiler Gradle plugin | 2.2.21 |
 | Compose BOM | 2025.04.01 |
 | Activity Compose | 1.10.1 |
-| compileSdk / targetSdk | 36 / 35 |
+| compileSdk / targetSdk | 36 / 36 |
 | minSdk | 26 |
 | Android SDK Build Tools | 35.0.0 |
 | Health Connect Client | 1.1.0 |
 | Coroutine Android（直接宣言） | 1.7.3 |
+| Google Mobile Ads SDK（広告有効ビルドのみ） | 25.5.0 |
+| Google UMP（広告有効ビルドのみ） | 4.0.0 |
 
 確認根拠:
 
-- [Health Connect導入要件](https://developer.android.com/health-and-fitness/health-connect/get-started)と1.1.0のAAR metadataによりcompileSdk36／AGP8.9.1以上が必要。AGP8.10は[API36まで対応](https://developer.android.com/build/releases/agp-8-10-0-release-notes)するため、既存AGP等を上げずcompileSdkだけ更新しました。targetSdk35・minSdk26は維持しています。Health Connectの実利用はAPI28以上と端末の提供状況に依存します。
+- 2026-11-17に[Google Play公式の対象API要件](https://support.google.com/googleplay/android-developer/answer/11926878)を確認し、一般Androidの新規提出・更新に必要なtarget36を採用。compile36と既存ツールチェーンは維持し、[Android16の挙動変更](https://developer.android.com/about/versions/16/behavior-changes-16)を別途実機で確認します。releaseはR8／リソース縮小を有効化せず、6言語を保持するためAABの言語分割も無効にします。
+
+- 広告有効ビルドで `com.google.android.gms:play-services-ads:25.5.0` を固定。[Google公式導入要件](https://developers.google.com/admob/android/quick-start)と[リリースノート](https://developers.google.com/admob/android/rel-notes)でminSdk24以上・compileSdk35以上を確認し、既存のminSdk26・compileSdk36を維持します。開発ビルドはGoogleデモIDを使います。公開向けの本番IDはrelease限定で明示選択します。UMP4.0.0は[公式要件API21以上](https://developers.google.com/admob/android/privacy)を確認し、既存minSdk26で使用します。ツールチェーンを更新せず、診断版のLintとAPKビルドをCIで検証します。
+
+- [Health Connect導入要件](https://developer.android.com/health-and-fitness/health-connect/get-started)と1.1.0のAAR metadataによりcompileSdk36／AGP8.9.1以上が必要。AGP8.10は[API36まで対応](https://developer.android.com/build/releases/agp-8-10-0-release-notes)するため、既存AGP等を上げずcompileSdkだけ更新しました。クローズドテスト提出に向けtargetSdk36へ変更し、minSdk26は維持しています。Health Connectの実利用はAPI28以上と端末の提供状況に依存します。
 
 - [Kotlin公式互換性表](https://github.com/JetBrains/kotlin-web-site/blob/52e6b6cafda7e0542d2166ea7fb62c990ede8a11/docs/topics/gradle/gradle-configure-project.md): Kotlin 2.2.20–2.2.21はGradle 7.6.3–8.14、AGP 7.3.1–8.11.1をサポートします。
 - [AGP 8.10公式リリース情報](https://developer.android.com/build/releases/past-releases/agp-8-10-0-release-notes): Gradle 8.11.1・JDK 17に対応する系列です。公式配布のAGP 8.10.1 JAR内の `VersionCheckPlugin.GRADLE_MIN_VERSION` も8.11.1であることを確認しています。

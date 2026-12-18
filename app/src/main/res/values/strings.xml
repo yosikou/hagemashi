@@ -88,7 +88,7 @@
     <string name="health_steps_aggregation" translatable="false">Health Connectの集計値です。提供元間の重複調整はHealth Connectの設定に従います。</string>
     <string name="health_privacy">健康データの利用目的・プライバシー</string>
     <string name="health_privacy_back">アプリへ戻る</string>
-    <string name="health_privacy_body">Health Connectから体重・体脂肪率・歩数と日時・期間・提供元を読み取ります。この読み取り画面からは送信しません。手動生成は確認後に表示した目標・人格・補足・健康データを接続中のChatGPTアカウントでOpenAIへ送信します。有効にした朝夜の自動生成では設定時刻を目安に現在の設定と取得できたデータを送信します。背景読み取りを許可しない場合は健康データ未取得として生成します。過去の回答は送信しません。\n\n回答と使用データはAndroid Keystoreで保護し端末内に暗号化保存して、端末バックアップには含めません。健康データ・プロンプト・回答・認証情報を診断ログには含めません。通常の手動生成は通知せず、予約通知は安全な短文だけを表示し、保存済みの対応する回答を開きます。Health Connectの権限はいつでも解除できます。欠損は推測せず0で埋めません。</string>
+    <string name="health_privacy_body">健康データの読み取り画面からはOpenAIへ送信しません。Health Connectの権限はいつでもその設定で解除できます。背景読み取りが未許可の場合、自動生成では健康データ未取得として扱います。\n\n回答と使用データはAndroid Keystoreで保護し端末内に暗号化保存します。履歴から削除できます。Androidの自動バックアップには含めません。利用者が履歴付きの暗号化バックアップを作成した場合だけ、回答と使用データを選択した保存先へ出力します。共有したバックアップファイルはその保存先で管理・削除してください。\n\n診断ログには測定値・送信内容・回答・認証情報を含めません。通知には測定値を含まない短文を表示し、対応する保存済み回答を開きます。OpenAIに送信済みの情報の取り扱いはOpenAIのプライバシーポリシーをご確認ください。</string>
     <string name="generation_diagnostic_title" translatable="false">直近の生成診断</string>
     <string name="generation_diagnostic_notice" translatable="false">固定分類と有無だけを記録します。HTTP 200だけでは成功としません。完了イベントの検証と、画面の回答本文を確認してください。コピーにはトークン・プロンプト・回答本文・生の応答は含みません。</string>
     <string name="copy_generation_diagnostic" translatable="false">生成の安全な診断をコピー</string>
@@ -427,4 +427,83 @@
     <string name="persona_file_write_error">ファイルを保存できませんでした。保存先を確認して再度エクスポートしてください。不完全なファイルが残る場合があります。</string>
     <string name="persona_file_save_error">人格を端末に保存できませんでした。確認内容を保持しています。再試行してください。</string>
     <string name="persona_share_filename" translatable="false">hagemashi-persona.json</string>
+    <string name="backup_title">バックアップと復元</string>
+    <string name="backup_scope">機種変更用に設定を暗号化して保存します。履歴は任意です。ChatGPTの接続情報・端末の鍵・権限・実行待ち予約は含めません。人格1人の共有には人格画面を使ってください。</string>
+    <string name="backup_create">バックアップを作成</string>
+    <string name="backup_include_history">励ましの履歴と使用データを含める</string>
+    <string name="backup_passphrase">パスフレーズ</string>
+    <string name="backup_passphrase_confirm">パスフレーズを再入力</string>
+    <string name="backup_passphrase_help">12〜256文字で指定してください。パスフレーズは保存しません。別端末での復元にも同じものが必要です。</string>
+    <string name="backup_restore">バックアップから復元</string>
+    <string name="backup_choose">バックアップを選ぶ</string>
+    <string name="backup_decrypt">復号して内容を確認</string>
+    <string name="backup_preview">復元内容の確認</string>
+    <string name="backup_replace_notice">確定すると設定を置き換え、履歴は同じIDを重複させず追加します。朝夜の予約は再開を確定するまで停止します。キャンセルでは変更しません。</string>
+    <string name="backup_history_count">履歴：%1$d件</string>
+    <string name="backup_persona_count">人格：%1$d人（初期・カスタム）</string>
+    <string name="backup_language">言語：%1$s</string>
+    <string name="backup_slot_summary">%1$s：%2$s（%3$s）</string>
+    <string name="backup_on">有効にする設定</string>
+    <string name="backup_off">オフの設定</string>
+    <string name="backup_shared_included">共通補足と人格の編集内容も復元します。認証情報・権限は復元しません。</string>
+    <string name="backup_apply">設定を置き換えて復元する</string>
+    <string name="backup_busy">暗号化・ファイル・保存処理を実行中です…</string>
+    <string name="backup_exported">暗号化バックアップを保存しました。</string>
+    <string name="backup_restored">復元しました。履歴は重複を除いて追加しました。朝夜の予約はまだ有効になっていません。</string>
+    <string name="backup_cancelled">キャンセルしました。現在の設定と履歴は変更していません。</string>
+    <string name="backup_resume_title">復元後の予約は停止中です</string>
+    <string name="backup_setup_guide">朝夜の時刻を確認してください。新端末ではChatGPTへの再接続、モデル、Health Connectと通知の権限を確認し、この画面で再開を確定してください。健康データがなくても生成は可能です。</string>
+    <string name="backup_resume_checked">接続・モデル・権限と時刻を確認しました</string>
+    <string name="backup_resume">朝夜の予約を再開する</string>
+    <string name="backup_resume_needs_setup">再開前に通知を許可し、自動生成を使う場合はChatGPT・目標・モデルを設定してください。</string>
+    <string name="backup_error_passphrase">12〜256文字のパスフレーズを入力してください。作成時は同じものを2回入力してください。</string>
+    <string name="backup_error_auth">パスフレーズが違うか、ファイルが破損・改変されています。現在のデータは変更していません。</string>
+    <string name="backup_error_version">このバックアップのバージョンには対応していません。現在のデータは変更していません。</string>
+    <string name="backup_error_format">バックアップの形式が不正です。現在のデータは変更していません。</string>
+    <string name="backup_error_large">バックアップ上限（16MiB・履歴5000件）を超えています。履歴なしで作成するか、履歴を整理してください。</string>
+    <string name="backup_error_read">バックアップを読み取れませんでした。保存先とアクセス権を確認してください。</string>
+    <string name="backup_error_write">バックアップを保存できませんでした。保存先を確認して再作成してください。不完全なファイルが残る場合があります。</string>
+    <string name="backup_error_save">復元データを保存できませんでした。元の設定と履歴を引き続き使用します。空き容量などを確認して再試行してください。</string>
+    <string name="backup_filename" translatable="false">hagemashi-backup.hgbak</string>
+    <string name="backup_resume_mode">再開後の自動生成：%1$s</string>
+    <string name="backup_fault_title">診断：保存失敗を注入して現在の設定・履歴が変わらないことを検証します。</string>
+    <string name="backup_fault_settings">設定の準備後に失敗させる</string>
+    <string name="backup_fault_history">履歴の準備後に失敗させる</string>
+    <string name="backup_fault_commit">確定直前に失敗させる</string>
+    <string name="consent_title">OpenAIへのデータ送信</string>
+    <string name="consent_accept">同意する</string>
+    <string name="consent_later">今は送信しない</string>
+    <string name="consent_revoke">OpenAIへの送信同意を取り消す</string>
+    <string name="consent_stop_auto">自動生成を停止</string>
+    <string name="consent_privacy">プライバシーポリシー</string>
+    <string name="consent_active">送信に同意済み</string>
+    <string name="consent_inactive">送信への同意なし・再同意が必要</string>
+    <string name="consent_unknown">同意状態を確認できません。送信しません。</string>
+    <string name="consent_required">送信には設定の「OpenAIへのデータ送信」で同意してください。停止・取り消し後の自動生成は設定でオンにするまで再開しません。</string>
+    <string name="manual_create">手動で作成</string>
+    <string name="consent_review_optional">送信するデータを確認（任意）</string>
+    <string name="consent_manual_notice">同意が有効な間は、手動で作成を押すとデータを取得して送信します。通常の手動生成では通知しません。</string>
+    <string name="consent_body">hagemashiは、記録に合わせた励ましを作るため、接続中のChatGPTアカウントを使ってOpenAI（api.openai.com）に次の情報を送信します。\n\n・Health Connectから取得できた体重・体脂肪率の記録（直近30日）と日別の歩数（直近7日）、測定日時・集計期間・データ提供元、取得状況。朝は端末の現地日付で前日まで、夜と手動は取得時点までの当日を含む期間です。取得上限などで一部の記録だけの場合もあります。\n・目標体重、任意の目標日、維持目標の指定、選択した人格の名前・プロンプトのうち生成に使う内容、全人格共通の補足、表示言語・体重単位、朝／夜／手動に応じた生成指示。選択したモデルで生成します。過去の励ましは送りません。人格名は回答保存に使い、人格の指示はプロンプトとして送ります。\n\n「同意する」を選ぶと、「手動で作成」の操作で取得したデータを送信します。毎回の確認はありません。データは任意で確認できます。朝・夜の自動生成を設定でオンにすると、各有効枠の設定時刻を目安に、アプリを開いていなくてもデータを取得・送信します。自動生成は初期状態でオフです。同意だけではオンになりません。\n\n欠損は推測せずゼロで補いません。健康データがなくても目標や人格・補足で生成できます。設定からいつでも自動生成を停止し、送信同意を取り消せます。取り消し前に送信済みのデータを回収する操作ではありません。この同意はHealth Connectの権限やChatGPTへのログインとは別です。詳しくはプライバシーポリシーをご覧ください。</string>
+    <string name="consent_backup_notice">同意・説明の表示済み状態・自動生成や朝夜枠の有効状態は引き継ぎません。時刻は保持します。復元先で改めて同意し、準備を確認後、自動生成と使用する枠を設定でオンにしてください。</string>
+    <string name="consent_openai_policy">OpenAIのプライバシーポリシー</string>
+    <string name="ads_privacy_options">広告のプライバシー設定</string>
+    <string name="ads_privacy_unavailable">広告の利用条件を確認できないため、広告を読み込みません。本文は引き続き読めます。</string>
+    <string name="ads_privacy_checking">広告の利用条件を確認しています…</string>
+    <string name="ads_privacy_blocked">現在、広告はリクエストできません。</string>
+    <string name="ads_privacy_error">広告の同意確認エラー（UMP %1$d）</string>
+    <string name="ads_privacy_update_failed">広告の同意情報を更新できませんでした。</string>
+    <string name="ads_privacy_form_failed">広告の同意画面を表示または完了できませんでした。</string>
+    <string name="ads_privacy_options_failed">広告のプライバシー設定を開くか、変更を完了できませんでした。</string>
+    <string name="ads_privacy_publisher_error">Google が AdMob アプリの設定に問題を報告しました。</string>
+    <string name="ads_privacy_no_form">Google から表示できる同意フォームが返されませんでした。</string>
+    <string name="ads_privacy_screen_gone">同意画面を表示するためのアプリ画面が利用できませんでした。</string>
+    <string name="ads_privacy_invalid_app_id">AdMob のアプリ ID が設定されていないか、無効です。</string>
+    <string name="ads_privacy_options_no_response">広告の同意情報を取得できていません。再確認してから広告のプライバシー設定を開いてください。</string>
+    <string name="ads_privacy_options_not_required">現在、広告のプライバシー設定を表示する必要はありません。</string>
+    <string name="ads_privacy_options_loading">広告のプライバシー設定を準備しています。少し待ってからもう一度押してください。開かない場合は「広告の利用条件を確認」を押してください。</string>
+    <string name="ads_privacy_options_updated">同意情報を更新しました。もう一度押すと広告のプライバシー設定を開きます。</string>
+    <string name="ads_privacy_form_already_shown">この同意フォームはすでに表示されました。もう一度、広告の利用条件を確認してください。</string>
+    <string name="ads_privacy_cached">同意情報を更新できなかったため、端末に保存された前回の確認結果を使っています。</string>
+    <string name="ads_privacy_retry">広告の利用条件を確認</string>
+    <string name="privacy_open_failed">ブラウザを開けませんでした。ブラウザの設定を確認して、もう一度お試しください。</string>
 </resources>

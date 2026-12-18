@@ -224,7 +224,6 @@ internal class ConnectionViewModel(application: Application) : AndroidViewModel(
             } catch (e: Exception) {
                 val diagnostic = if (e is CancellationException) null else diagnosticOf(e)
                 val failure = diagnostic?.failure
-                if (failure == Failure.EXPIRED) runCatching { op.commit { repository.clearExpired() } }
                 val snapshot = runCatching { repository.snapshot() }.getOrNull()
                 main.post {
                     if (generation == epoch) {

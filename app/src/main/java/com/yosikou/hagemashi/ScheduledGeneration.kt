@@ -3,6 +3,7 @@ package com.yosikou.hagemashi
 import android.app.job.*
 import android.content.ComponentName
 import android.content.Context
+import android.os.Build
 import android.os.PersistableBundle
 import java.time.*
 import java.util.concurrent.ConcurrentHashMap
@@ -12,35 +13,74 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 
 internal object ScheduledGeneration {
-    private fun id(slot:NoticeSlot)=70+slot.ordinal
-    fun schedule(context:Context,plan:ReservationPlan) {
-        val scheduler=requireNotNull(context.getSystemService(JobScheduler::class.java))
-        val old=scheduler.getPendingJob(id(plan.slot))
-        if(old!=null && old.extras.getLong("version",-1)==plan.version && old.extras.getString("day")==plan.day.toString())return
-        val extras=PersistableBundle().apply{putString("slot",plan.slot.name);putString("day",plan.day.toString());putLong("version",plan.version)}
-        val job=JobInfo.Builder(id(plan.slot),ComponentName(context,ScheduledGenerationService::class.java))
+    private fun regularId(slot: NoticeSlot) = 70 + slot.ordinal
+    // A stop callback for the cancelled regular job must not cancel the new expedited job's task.
+    private fun expeditedId(slot: NoticeSlot) = 72 + slot.ordinal
+
+    fun schedule(context: Context, plan: ReservationPlan, fromAlarm: Boolean = false) {
+        val scheduler = requireNotNull(context.getSystemService(JobScheduler::class.java))
+        val regularId = regularId(plan.slot)
+        val expeditedId = expeditedId(plan.slot)
+        val regular = scheduler.getPendingJob(regularId)
+        val expedited = scheduler.getPendingJob(expeditedId)
+        if (expedited?.extras.matches(plan) || ScheduledGenerationService.isRunning(expeditedId, plan)) return
+
+        val promote = fromAlarm && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+        if (ScheduledGenerationService.isRunning(regularId, plan) || (regular?.extras.matches(plan) && !promote)) return
+
+        val extras = PersistableBundle().apply {
+            putString("slot", plan.slot.name)
+            putString("day", plan.day.toString())
+            putLong("version", plan.version)
+        }
+        val component = ComponentName(context, ScheduledGenerationService::class.java)
+        fun job(id: Int) = JobInfo.Builder(id, component)
             .setExtras(extras).setPersisted(true).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
-            .setMinimumLatency(maxOf(0,Duration.between(Instant.now(),plan.at).toMillis()))
-            .setBackoffCriteria(300000,JobInfo.BACKOFF_POLICY_LINEAR).build()
-        val accepted=scheduler.schedule(job)==JobScheduler.RESULT_SUCCESS
-        ReservationDiagnostics.record(context,if(accepted)ReservationEvent.JOB_ENQUEUED else ReservationEvent.JOB_ENQUEUE_FAILED,plan.slot,plan.version,plan.at.toEpochMilli())
+            .setBackoffCriteria(300000, JobInfo.BACKOFF_POLICY_LINEAR)
+
+        if (expedited != null) scheduler.cancel(expeditedId)
+        val promoted = if (fromAlarm && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (regular != null) scheduler.cancel(regularId)
+            try {
+                scheduler.schedule(job(expeditedId).setExpedited(true).build()) == JobScheduler.RESULT_SUCCESS
+            } catch (_: IllegalStateException) {
+                false
+            } catch (_: IllegalArgumentException) {
+                false
+            }
+        } else false
+        val accepted = promoted || scheduler.schedule(job(regularId)
+            .setMinimumLatency(maxOf(0, Duration.between(Instant.now(), plan.at).toMillis()))
+            .build()) == JobScheduler.RESULT_SUCCESS
+        ReservationDiagnostics.record(context,
+            if (accepted) ReservationEvent.JOB_ENQUEUED else ReservationEvent.JOB_ENQUEUE_FAILED,
+            plan.slot, plan.version, plan.at.toEpochMilli())
         check(accepted)
     }
-    fun cancel(context:Context,slot:NoticeSlot,version:Long) {
-        val scheduler=context.getSystemService(JobScheduler::class.java) ?: return
-        if(scheduler.getPendingJob(id(slot))?.extras?.getLong("version",-1)==version)scheduler.cancel(id(slot))
+
+    fun cancel(context: Context, slot: NoticeSlot, version: Long) {
+        val scheduler = context.getSystemService(JobScheduler::class.java) ?: return
+        for (id in listOf(regularId(slot), expeditedId(slot))) {
+            if (scheduler.getPendingJob(id)?.extras?.getLong("version", -1) == version) scheduler.cancel(id)
+        }
     }
 }
 
+private fun PersistableBundle?.matches(plan: ReservationPlan): Boolean =
+    this != null && getLong("version", -1) == plan.version && getString("day") == plan.day.toString()
+
 class ScheduledGenerationService:JobService() {
-    private data class Task(val operation:Operation,val stopped:AtomicBoolean=AtomicBoolean())
-    private val tasks=ConcurrentHashMap<Int,Task>()
+    private data class Task(val operation: Operation, val extras: PersistableBundle, val stopped: AtomicBoolean = AtomicBoolean())
+    companion object {
+        private val tasks = ConcurrentHashMap<Int, Task>()
+        internal fun isRunning(id: Int, plan: ReservationPlan): Boolean = tasks[id]?.extras.matches(plan)
+    }
     private val executor=Executors.newCachedThreadPool()
     override fun onStartJob(params:JobParameters):Boolean {
         val slot=runCatching{NoticeSlot.valueOf(params.extras.getString("slot").orEmpty())}.getOrNull() ?: return false
         val day=runCatching{LocalDate.parse(params.extras.getString("day"))}.getOrNull() ?: return false
         val version=params.extras.getLong("version",-1)
-        val task=Task(Operation())
+        val task=Task(Operation(), params.extras)
         tasks[params.jobId]=task
         ReservationDiagnostics.record(this,ReservationEvent.JOB_STARTED,slot,version)
         executor.execute {
@@ -62,7 +102,7 @@ class ScheduledGenerationService:JobService() {
 
 private fun automaticDue(context:Context,slot:NoticeSlot,version:Long,day:LocalDate):Boolean=synchronized(ReservationSupport.lock) {
     val cfg=SettingsStore(context).read()
-    cfg.automaticGeneration && cfg.goal!=null && cfg.modelId!=null && !goalNeedsReset(cfg,LocalDate.now()) &&
+    canSendData(cfg,if(slot==NoticeSlot.MORNING)GenerationKind.MORNING else GenerationKind.EVENING) && !cfg.resumeRequired && cfg.automaticGeneration && cfg.goal!=null && cfg.modelId!=null && !goalNeedsReset(cfg,LocalDate.now()) &&
         reservationDue(version,day,slot,cfg,Instant.now(),ZoneId.systemDefault(),ReservationSupport.automaticState(context))
 }
 // Return true only to retry within the still-valid local slot. Re-entry always checks the window again.
@@ -88,7 +128,7 @@ private fun executeAutomatic(context:Context,slot:NoticeSlot,version:Long,day:Lo
             operation.check()
             if(!automaticDue(context,slot,version,day))return false
             event(ReservationEvent.CHATGPT_STARTED)
-            val raw=ConnectionRepository(context).generate(slug,prepared.review.instructions,prepared.review.input,operation){if(!automaticDue(context,slot,version,day))throw java.util.concurrent.CancellationException()}
+            val raw=ConnectionRepository(context).generate(slug,prepared.review.instructions,prepared.review.input,operation,beforeRequest={if(!automaticDue(context,slot,version,day))throw java.util.concurrent.CancellationException()},kind=prepared.review.kind,expectedVersion=version)
             event(ReservationEvent.CHATGPT_COMPLETED)
             operation.check()
             if(!automaticDue(context,slot,version,day))return false

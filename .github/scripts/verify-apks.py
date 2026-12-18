@@ -18,3 +18,8 @@ for variant, package in [("debug", "com.yosikou.hagemashi"), ("diagnostic", "com
     if f"package: name='{package}'" not in manifest or "uses-permission: name='android.permission.INTERNET'" not in manifest:
         sys.exit("APK package or INTERNET permission check failed. Distribution stopped.")
     print(f"Verified {variant}: package={package}, INTERNET=true, certificateSha256={expected}")
+
+# Both developer APKs must remain on demo IDs, even when release production is enabled.
+for variant in ("debug", "diagnostic"):
+    subprocess.run([sys.executable, ".github/scripts/ad-artifact.py", "--mode", "test", "--apk",
+                    f"app/build/outputs/apk/{variant}/app-{variant}.apk"], check=True)

@@ -22,6 +22,7 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <meta-data android:name="com.yosikou.hagemashi.ads.MODE" android:value="${adsMode}" />
         <activity
             android:name=".MainActivity"
             android:launchMode="singleTask"
@@ -34,6 +35,8 @@
                 <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
             </intent-filter>
         </activity>
+        <activity android:name=".AnswerNotificationActivity" android:exported="false"
+            android:theme="@android:style/Theme.NoDisplay" />
         <activity-alias
             android:name=".ViewHealthPermissionUsageActivity"
             android:targetActivity=".MainActivity"

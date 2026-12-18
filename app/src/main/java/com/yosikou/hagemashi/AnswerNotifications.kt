@@ -17,10 +17,9 @@ internal class AnswerNotifications(source: Context) {
     private val manager = requireNotNull(context.getSystemService(NotificationManager::class.java))
     private val channelId = "encouragement.test.v1"
     internal fun build(answer: SavedEncouragement): Notification {
-        val navigation = Intent(context, MainActivity::class.java)
+        val navigation = Intent(context, AnswerNotificationActivity::class.java)
             .setAction("${context.packageName}.OPEN_ANSWER")
             .setData(Uri.parse(answerNavigation(answer.id, context.packageName)))
-            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         // Intent identity includes the answer ID, so later answers cannot replace this destination.
         val pending = PendingIntent.getActivity(context, 0, navigation, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val short = notificationShort(answer.short, context.getString(R.string.notification_fallback))
