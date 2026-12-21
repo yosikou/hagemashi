@@ -21,6 +21,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
     val import=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument(),model::read)
     LaunchedEffect(model.needsDestination){if(model.needsDestination){model.destinationLaunched();runCatching{export.launch(context.getString(R.string.backup_filename))}.onFailure{model.pickerFailed(true)}}}
     val locked=model.busy || app.saving
+    val health=rememberHealthAccess()
     Page(R.string.backup_title,{if(!model.applying && !app.saving){model.reset();back()}}) {
         Text(stringResource(R.string.backup_scope))
         Text(stringResource(R.string.consent_backup_notice))
@@ -37,10 +38,13 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
             Text(stringResource(R.string.backup_resume_mode,stringResource(if(cfg.resumeAutomatic)R.string.backup_on else R.string.backup_off)))
             Text(stringResource(R.string.backup_slot_summary,generationKindLabel(GenerationKind.MORNING),cfg.morning.time.format(java.time.format.DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT).withLocale(LocalAppLocale.current)),stringResource(if(cfg.resumeMorning)R.string.backup_on else R.string.backup_off)))
             Text(stringResource(R.string.backup_slot_summary,generationKindLabel(GenerationKind.EVENING),cfg.evening.time.format(java.time.format.DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT).withLocale(LocalAppLocale.current)),stringResource(if(cfg.resumeEvening)R.string.backup_on else R.string.backup_off)))
-            listOf("connection" to R.string.chatgpt_settings,"health" to R.string.health_settings,"notice" to R.string.notification_settings_title,"goal" to R.string.goal_settings,"agent" to R.string.agent_settings).forEach{(route,label)->OutlinedButton(onClick={open(route)},enabled=!locked){Text(stringResource(label))}}
+            Text(stringResource(R.string.setup_check_title),style=MaterialTheme.typography.titleMedium)
+            SetupChecklist(cfg,connection.ui,health,ChecklistMode.RESTORE,!locked,open)
             Row{Checkbox(checked,onCheckedChange={checked=it},enabled=!locked);Text(stringResource(R.string.backup_resume_checked))}
             val anySlot=cfg.resumeMorning || cfg.resumeEvening
             val ready=(!anySlot || !cfg.resumeAutomatic || (aiReady(connection.ui,cfg) && cfg.goal!=null && activeModel(cfg)!=null && !aiModelUnavailable(connection.ui,cfg))) && (!anySlot || AnswerNotifications(context).allowed())
+            // Resuming still works without health data, so this warns instead of blocking.
+            if(health.access.backgroundMissing)Text(stringResource(R.string.setup_background_warning),color=MaterialTheme.colorScheme.error)
             Button(onClick={app.change{resumeRestoredSettings(it)}},enabled=checked && ready && !locked){Text(stringResource(R.string.backup_resume))}
             if(!ready)Text(stringResource(R.string.backup_resume_needs_setup))
         }

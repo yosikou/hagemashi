@@ -102,6 +102,7 @@ internal fun SettingsMenu(open: (String) -> Unit, back: () -> Unit) {
             R.string.settings_encouragement_group to listOf("goal" to R.string.goal_settings, "theme" to R.string.theme_title, "units" to R.string.weight_unit_title, "language" to R.string.language_title, "backup" to R.string.backup_title, "agent" to R.string.agent_settings, "personas" to R.string.persona_settings),
             R.string.settings_connections_group to listOfNotNull(("ai-provider" to R.string.provider_title).takeIf { API_PROVIDERS_ENABLED }, "consent" to R.string.consent_title, "connection" to R.string.chatgpt_settings, "health" to R.string.health_settings),
             R.string.notification_settings_title to listOf("notice" to R.string.notification_settings_title),
+            R.string.settings_help_group to listOf("troubleshoot" to R.string.troubleshoot_title),
             R.string.settings_diagnostics_group to listOf("probes" to R.string.open_probes, "reservation-diagnostics" to R.string.reservation_diagnostics, "dummy-generation" to R.string.diagnostic_generation)
         ).forEach { (heading, entries) ->
             if(diagnosticUi() || heading!=R.string.settings_diagnostics_group) SectionCard {
