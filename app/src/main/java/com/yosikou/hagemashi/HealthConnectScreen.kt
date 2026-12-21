@@ -33,11 +33,14 @@ private fun healthTime(value: Instant): String = DateTimeFormatter.ofPattern("yy
     .withZone(ZoneId.systemDefault()).format(value)
 
 @Composable
-internal fun HealthConnectScreen(model: HealthConnectViewModel, lifecycle: Lifecycle, privacy: () -> Unit, preview: (GenerationKind)->Unit, back: () -> Unit) {
+internal fun HealthConnectScreen(model: HealthConnectViewModel, lifecycle: Lifecycle, automatic: Boolean, privacy: () -> Unit, preview: (GenerationKind)->Unit, back: () -> Unit) {
     BackHandler(onBack = back)
     val ui = model.ui
     val context = LocalContext.current
     val permissions = rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) { model.refresh() }
+    // With automatic encouragement on, one request also asks for the background grant it needs (dropped on every reinstall).
+    val access = rememberHealthAccess().access
+    val backgroundMissing = automatic && access.backgroundMissing
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) model.refresh()
@@ -60,10 +63,12 @@ internal fun HealthConnectScreen(model: HealthConnectViewModel, lifecycle: Lifec
         }))
         if (ui.busy) Text(stringResource(R.string.health_loading))
         if (ui.provider == HealthProvider.AVAILABLE) {
-            OutlinedButton(onClick = { permissions.launch(healthReadPermissions.values.toSet()) },
-                enabled = !ui.busy && ui.snapshot?.results?.any { it.status == HealthReadStatus.PERMISSION_REQUIRED || it.status == HealthReadStatus.ACCESS_DENIED } == true) {
+            OutlinedButton(onClick = { runCatching { permissions.launch(healthRequest(access, automatic)) } },
+                enabled = !ui.busy && (backgroundMissing || ui.snapshot?.results?.any { it.status == HealthReadStatus.PERMISSION_REQUIRED || it.status == HealthReadStatus.ACCESS_DENIED } == true)) {
                 Text(stringResource(R.string.health_grant))
             }
+            if (automatic && !access.checking && access.available && access.backgroundSupported)
+                Text(stringResource(if (access.backgroundGranted) R.string.background_health_granted else R.string.background_health_missing))
         }
         OutlinedButton(onClick = model::refresh, enabled = !ui.busy) { Text(stringResource(R.string.health_refresh)) }
         OutlinedButton(onClick = {

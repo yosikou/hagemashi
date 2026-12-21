@@ -72,9 +72,13 @@ class MainActivity : ComponentActivity() {
         if (healthPrivacy) detailId = null
         setContent {
             var route by rememberSaveable { mutableStateOf("home") }
+            // Where a setting screen returns to: the settings menu, or the restore/troubleshooting checklist that opened it.
+            var returnRoute by rememberSaveable { mutableStateOf("settings") }
+            val fromChecklist: (String) -> Unit = { returnRoute = route; route = it }
+            LaunchedEffect(route) { if (route == "home" || route == "settings") returnRoute = "settings" }
             var consentPrompt by rememberSaveable { mutableStateOf(false) }
             LaunchedEffect(route,app.settings?.consentShownVersion) {
-                if(route in setOf("settings","goal","theme","ai-provider","units","language","backup","agent","personas","connection","health","notice","probes","reservation-diagnostics","dummy-generation","persona-comparison") && app.settings?.let{it.consentShownVersion!=DATA_CONSENT_VERSION}==true)consentPrompt=true
+                if(route in setOf("settings","goal","theme","ai-provider","units","language","backup","agent","personas","connection","health","notice","probes","reservation-diagnostics","dummy-generation","persona-comparison","troubleshoot") && app.settings?.let{it.consentShownVersion!=DATA_CONSENT_VERSION}==true)consentPrompt=true
             }
             LaunchedEffect(goalReview) {
                 if(goalReview) { route="goal";detailId=null;goalReview=false;setIntent(Intent(this@MainActivity,MainActivity::class.java)) }
@@ -99,13 +103,13 @@ class MainActivity : ComponentActivity() {
                     else if(consentPrompt) ConsentScreen(app,close={consentPrompt=false})
                     else when (route) {
                         "home" -> HomeScreen(app, model, { route = it }, { route = if(app.settings?.let(::hasDataConsent)==true) "manual" else "consent" }, { detailId = it })
-                        "backup" -> BackupScreen(backup,app,model,{route=it}) { route="settings" }
-                        "consent" -> ConsentScreen(app) { route="settings" }
+                        "backup" -> BackupScreen(backup,app,model,fromChecklist) { route="settings" }
+                        "consent" -> ConsentScreen(app) { route=returnRoute }
                         "settings" -> SettingsMenu({ route = it }) { route = "home" }
-                        "connection" -> ConnectionScreen(model, { route = "settings" }) {
+                        "connection" -> ConnectionScreen(model, { route = returnRoute }) {
                             runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://chatgpt.com/settings/usage"))) }
                         }
-                        "health" -> HealthConnectScreen(health, lifecycle, privacy = { healthPrivacy = true }, preview={route=if(it==GenerationKind.MORNING) "morning-preview" else "evening-preview"}) { route = "settings" }
+                        "health" -> HealthConnectScreen(health, lifecycle, app.settings?.automaticGeneration == true, privacy = { healthPrivacy = true }, preview={route=if(it==GenerationKind.MORNING) "morning-preview" else "evening-preview"}) { route = returnRoute }
                         "persona-comparison" -> if(BuildConfig.BUILD_TYPE=="diagnostic")PersonaComparisonScreen(model,app.settings){route="personas"} else SettingsMenu({route=it}){route="home"}
                         "history" -> HistoryScreen(history,{detailId=it}){route="home";app.refresh()}
                         "morning-preview", "evening-preview" -> ModePreviewScreen(if(route=="morning-preview") GenerationKind.MORNING else GenerationKind.EVENING, modePreview, app.settings){route="health"}
@@ -116,12 +120,13 @@ class MainActivity : ComponentActivity() {
                         else -> app.settings?.let { cfg -> when (route) {
                             "language" -> LanguageSettings(app,cfg) { route="settings" }
                             "units" -> WeightUnitSettings(app, cfg) { route = "settings" }
-                            "goal" -> GoalSettings(app, cfg) { route = "settings" }
+                            "goal" -> GoalSettings(app, cfg) { route = returnRoute }
                             "theme" -> ThemeSettings(app, cfg) { route = "settings" }
                             "ai-provider" -> if (!API_PROVIDERS_ENABLED) SettingsMenu({ route = it }) { route = "home" } else AiProviderSettings(app, cfg, model, { route = it }, { url -> runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE)) } }) { route = "settings" }
-                            "agent" -> AgentSettings(app, cfg, model) { route = "settings" }
+                            "agent" -> AgentSettings(app, cfg, model) { route = returnRoute }
                             "personas" -> PersonaSettings(app, cfg, personaShare, compare={route="persona-comparison"}) { route = "settings" }
-                            "notice" -> NotificationSettings(app, cfg) { route = "settings" }
+                            "notice" -> NotificationSettings(app, cfg) { route = returnRoute }
+                            "troubleshoot" -> TroubleshootingScreen(app, cfg, model, fromChecklist) { route = "settings" }
                         } } ?: Page(R.string.settings_title, { route = "settings" }) {
                             Text(stringResource(R.string.settings_error))
                             OutlinedButton(onClick = app::refresh) { Text(stringResource(R.string.detail_retry)) }
