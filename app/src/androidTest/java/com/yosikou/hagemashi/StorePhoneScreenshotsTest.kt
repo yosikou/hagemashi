@@ -1,120 +1,293 @@
 package com.yosikou.hagemashi
 
-import android.graphics.Bitmap
-import android.content.Intent
 import android.content.ContentValues
+import android.content.Intent
+import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
+import androidx.compose.runtime.MutableState
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.health.connect.client.HealthConnectClient
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
+import org.junit.FixMethodOrder
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.time.Instant
-import java.time.LocalDate
+import org.junit.runners.MethodSorters
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.time.ZoneId
+import java.util.Locale
 import java.util.TimeZone
 import java.util.UUID
 
-/** Opt-in only: runs on a disposable emulator, never on a user's populated installation. */
+/** Opt-in only: disposable offline emulator with fictional records, no credentials or API requests. */
 @RunWith(AndroidJUnit4::class)
+@FixMethodOrder(MethodSorters.NAME_ASCENDING)
 class StorePhoneScreenshotsTest {
     @get:Rule val compose = createEmptyComposeRule()
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val context = instrumentation.targetContext
+    private val settings = SettingsStore(context)
+    private val fixtureModel = Model("guide-example", "Guide example")
+    private val languages = listOf(
+        AppLanguage.JA to "ja", AppLanguage.EN to "en", AppLanguage.FR to "fr",
+        AppLanguage.DE to "de", AppLanguage.HI to "hi", AppLanguage.ZH to "zh-cn"
+    )
 
-    @Test fun captureImplementedPhoneScreensWithFictionalRecords() {
+    private fun shellOutput(command: String): String =
+        ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command))
+            .bufferedReader().use { it.readText().trim() }
+
+    private fun optIn() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("storeScreenshots") == "true")
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val context = instrumentation.targetContext
+        assertEquals("Screenshot tests require a disposable emulator", "1", shellOutput("getprop ro.kernel.qemu"))
         assertEquals("com.yosikou.hagemashi", context.packageName)
         assertFalse(BuildConfig.BUILD_TYPE == "diagnostic")
         TimeZone.setDefault(TimeZone.getTimeZone("Asia/Tokyo"))
-        val settings = SettingsStore(context)
+    }
+
+    // The production ViewModels intentionally expose read-only UI state. For presentation
+    // fixtures only, set their Compose state from this instrumentation APK. No tokens are
+    // created or stored, and no generation action is invoked.
+    @Suppress("UNCHECKED_CAST")
+    private fun <T> fixtureState(owner: Any, property: String, value: T) {
+        val field = owner.javaClass.getDeclaredField(property + "\$delegate")
+        field.isAccessible = true
+        (field.get(owner) as MutableState<T>).value = value
+    }
+
+    private fun waitForText(text: String) = compose.waitUntil(30000) {
+        compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    private fun click(text: String) {
+        waitForText(text)
+        compose.onNode(hasText(text) and hasClickAction()).performScrollTo().performClick()
+    }
+
+    private fun mockConnection(activity: MainActivity) {
+        val connection = ViewModelProvider(activity)[ConnectionViewModel::class.java]
+        assertFalse(connection.ui.permitted)
+        fixtureState(connection, "ui", connection.ui.copy(
+            busy = false, connected = true, permitted = true,
+            models = listOf(fixtureModel), modelsLoaded = true, status = R.string.connected
+        ))
+    }
+
+    @Test fun aVerifyInitialGuideWithOfflineConnectionFixture() {
+        optIn()
+        val strings = languageContext(context)
+        fun text(id: Int) = strings.getString(id)
         val initial = settings.read()
-        settings.write(initial.copy(goal="68", goalDate=LocalDate.of(2026,12,31), language=AppLanguage.JA,
-            weightUnit=WeightUnit.KG, personas=defaultPersonas(languageContext(context,AppLanguage.JA)),personaId="friend",
-            automaticGeneration=false, resumeRequired=false, consentControlsVersion=DATA_CONSENT_VERSION,
-            consentShownVersion=DATA_CONSENT_VERSION, consentAcceptedVersion=0))
-        val strings = languageContext(context,AppLanguage.JA)
-        val short = "今日も記録を続けた自分に、やさしい言葉を。できたことを大切にしながら、無理のないペースで進みましょう。"
-        assertEquals(short,notificationShort(short,strings.getString(R.string.notification_fallback)))
-        val full = "今日も記録を残せましたね。忙しい日にも自分の体調に目を向けられたことは、続ける力につながっています。\n\n体重には日々の揺れがあります。今日の数字だけで良し悪しを決めず、これまでの流れをゆっくり見ていきましょう。歩いたことや休めたことにも目を向けて、自分のペースを大切にしてくださいね。\n\n今夜は無理をせず、明日の自分が取り組みやすい小さな準備をしてみましょう。\n\n※架空の記録を使った表示例です。"
-        val rows = listOf(
-            MeasurementRow(MeasureItem.GOAL,"68","kg",""),
-            MeasurementRow(MeasureItem.WEIGHT,"69.2","kg","2026-11-16T07:30:00+09:00",origin="com.example.sample"),
-            MeasurementRow(MeasureItem.WEIGHT,"68.9","kg","2026-11-18T07:30:00+09:00",origin="com.example.sample"),
-            MeasurementRow(MeasureItem.BODY_FAT,"22.5","%","2026-11-18T07:30:00+09:00",origin="com.example.sample"),
-            MeasurementRow(MeasureItem.STEPS,"6420","歩","2026-11-18T00:00:00+09:00 〜 2026-11-18T20:40:00+09:00",origin="com.example.sample"))
-        val store=AnswerStore(context)
-        store.deleteAll()
-        val latest=SavedEncouragement(UUID.randomUUID().toString(),Instant.parse("2026-11-18T11:45:00Z"),short,full,
-            "撮影用の架空データです。実際の測定記録やAIへの送信結果ではありません。",true,
-            strings.getString(R.string.persona_friend),rows,GenerationKind.MANUAL)
-        store.save(SavedEncouragement(UUID.randomUUID().toString(),Instant.parse("2026-11-17T12:00:00Z"),
-            "続けられたことを大切にして、今夜は自分のペースでゆっくり休みましょう。明日も気負わず始めていけます。",full,"架空データ",true,
-            strings.getString(R.string.persona_companion),rows,GenerationKind.EVENING))
-        store.save(SavedEncouragement(UUID.randomUUID().toString(),Instant.parse("2026-11-17T22:00:00Z"),
-            "今日の予定に合わせて、できそうなことから始めましょう。無理なく続ける気持ちが、これからの力になります。",full,"架空データ",true,
-            strings.getString(R.string.persona_numbers),rows,GenerationKind.MORNING))
-        store.save(latest)
-        fun text(id:Int)=strings.getString(id)
-        fun capture(name:String) {
-            compose.waitForIdle()
-            instrumentation.waitForIdleSync()
-            android.os.SystemClock.sleep(650) // Let the emulator present the idle Compose frame.
-            val image=requireNotNull(instrumentation.uiAutomation.takeScreenshot())
-            assertEquals(1080,image.width);assertEquals(1920,image.height)
-            // UTP uninstalls the target after instrumentation. Public Pictures survives that
-            // cleanup; these four files contain only this test's explicitly fictional data.
-            val values=ContentValues().apply {
-                put(MediaStore.Images.Media.DISPLAY_NAME,name)
-                put(MediaStore.Images.Media.MIME_TYPE,"image/png")
-                put(MediaStore.Images.Media.RELATIVE_PATH,"Pictures/hagemashi-store")
-                put(MediaStore.Images.Media.IS_PENDING,1)
-            }
-            val uri=requireNotNull(context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values))
-            requireNotNull(context.contentResolver.openOutputStream(uri)).use { assertTrue(image.compress(Bitmap.CompressFormat.PNG,100,it)) }
-            context.contentResolver.update(uri,ContentValues().apply {put(MediaStore.Images.Media.IS_PENDING,0)},null,null)
-            image.recycle()
-        }
-        // closeDetail() intentionally resets to a component-only Intent. Use that same
-        // identity so ActivityScenario continues observing lifecycle events during cleanup.
-        ActivityScenario.launch<MainActivity>(Intent(context,MainActivity::class.java)).use { scenario ->
-            compose.waitUntil(15000){compose.onAllNodesWithText(short).fetchSemanticsNodes().isNotEmpty()}
-            scenario.onActivity {
-                assertFalse(ViewModelProvider(it)[ConnectionViewModel::class.java].ui.permitted)
-                assertFalse(hasDataConsent(SettingsStore(it).read()))
-            }
-            capture("01-home.png")
-            compose.onNodeWithText(text(R.string.read_full)).performClick()
-            compose.waitUntil(15000){compose.onAllNodesWithText(full).fetchSemanticsNodes().isNotEmpty()}
-            capture("02-answer-detail.png")
-            compose.onNodeWithText(text(R.string.app_back)).performClick()
-            compose.onNodeWithText(text(R.string.history_title)).performClick()
-            compose.waitUntil(15000){compose.onAllNodesWithText(text(R.string.generated_persona).format(strings.getString(R.string.persona_numbers))).fetchSemanticsNodes().isNotEmpty()}
-            capture("03-history.png")
-            compose.onNodeWithText(text(R.string.app_back)).performClick()
+        assertEquals(0, initial.consentShownVersion)
+        assertNull(initial.goal)
+        assertNull(initial.modelId)
+        ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java)).use { scenario ->
+            waitForText(text(R.string.set_goal))
             compose.onNodeWithContentDescription(text(R.string.settings_title)).performClick()
-            compose.onNodeWithText(text(R.string.persona_settings)).performScrollTo().performClick()
-            compose.onNodeWithText(text(R.string.persona_friend)).assertIsDisplayed()
-            capture("04-personas.png")
-            compose.onNodeWithText(text(R.string.app_back)).performClick()
-            fun captureSetting(label: Int, visible: Int, name: String, back: Int = R.string.app_back) {
-                compose.onNode(hasText(text(label)) and hasClickAction()).performScrollTo().performClick()
-                compose.waitUntil(15000) {
-                    compose.onAllNodesWithText(text(visible)).fetchSemanticsNodes().isNotEmpty()
-                }
-                capture(name)
-                compose.onNodeWithText(text(back)).performScrollTo().performClick()
+            click(text(R.string.consent_later))
+            click(text(R.string.health_settings))
+            waitForText(text(R.string.health_grant))
+            waitForText(text(R.string.health_available))
+            compose.onNodeWithText(text(R.string.health_grant)).assertIsDisplayed()
+            // Grant only the weight permission on the disposable device, then verify the actual
+            // Health Connect grant set and checklist. No manufacturer hardware or real records.
+            val weight = healthReadPermissions.getValue(HealthKind.WEIGHT)
+            instrumentation.uiAutomation.grantRuntimePermission(context.packageName, weight)
+            var granted = emptySet<String>()
+            compose.waitUntil(30000) {
+                granted = runBlocking { HealthConnectClient.getOrCreate(context).permissionController.getGrantedPermissions() }
+                weight in granted
             }
-            captureSetting(R.string.chatgpt_settings, R.string.continue_chatgpt, "05-chatgpt.png")
-            captureSetting(R.string.health_settings, R.string.health_grant, "06-health-connect.png", R.string.probe_back)
-            captureSetting(R.string.goal_settings, R.string.goal_settings, "07-goal.png")
-            captureSetting(R.string.notification_settings_title, R.string.product_automatic_title, "08-notifications.png")
-            captureSetting(R.string.troubleshoot_title, R.string.setup_item_automatic, "09-troubleshooting.png")
+            assertTrue(granted.contains(weight))
+            assertFalse(granted.containsAll(healthReadPermissions.values))
+            click(text(R.string.health_refresh))
+            click(text(R.string.probe_back))
+            click(text(R.string.troubleshoot_title))
+            waitForText(text(R.string.setup_item_health))
+            val healthRow = hasAnySibling(hasText(text(R.string.setup_item_health)))
+            compose.waitUntil(30000) {
+                compose.onAllNodes(hasText(text(R.string.setup_status_missing)) and healthRow)
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+            assertFalse(healthAccessOf(granted, true).readGranted)
+            click(text(R.string.app_back))
+            click(text(R.string.chatgpt_settings))
+            waitForText(text(R.string.continue_chatgpt))
+            compose.onNodeWithText(text(R.string.continue_chatgpt)).assertIsDisplayed()
+            scenario.onActivity { mockConnection(it) }
+            click(text(R.string.app_back))
+            click(text(R.string.agent_settings))
+            waitForText(text(R.string.manual_model).format(fixtureModel.name, fixtureModel.slug))
+            compose.onNode(isSelectable()).performScrollTo().performClick()
+            compose.waitUntil(30000) { settings.read().modelId == fixtureModel.slug }
+            click(text(R.string.app_back))
+            click(text(R.string.consent_title))
+            click(text(R.string.consent_accept))
+            click(text(R.string.goal_settings))
+            click(text(R.string.goal_direction_lose))
+            compose.onNode(hasSetTextAction()).performTextInput("68")
+            click(text(R.string.save_settings))
+            compose.waitUntil(30000) { settings.read().goal == "68" }
+            click(text(R.string.app_back))
+            click(text(R.string.persona_settings))
+            compose.onAllNodes(isSelectable())[2].performScrollTo().performClick()
+            compose.waitUntil(30000) { settings.read().personaId == "companion" }
+            click(text(R.string.app_back))
+            click(text(R.string.app_back))
+            waitForText(text(R.string.manual_create))
+            compose.onNodeWithText(text(R.string.manual_create)).assertIsEnabled()
+            assertTrue(hasDataConsent(settings.read()))
+        }
+    }
+
+    @Test fun bCaptureImplementedPhoneScreensWithFictionalRecords() {
+        optIn()
+        val zone = ZoneId.systemDefault()
+        val now = ZonedDateTime.now(zone)
+        val today = now.toLocalDate()
+        // Keep the same sample instants in every language, even on an early-morning run.
+        // None may be later than the actual capture time.
+        val manualAt = minOf(today.atTime(8, 0).atZone(zone), now)
+        val morningAt = minOf(today.atTime(7, 0).atZone(zone), manualAt.minusNanos(1))
+        val eveningAt = today.minusDays(1).atTime(20, 0).atZone(zone)
+        val values = listOf(70.0, 69.8, 69.6, 69.7, 69.4, 69.2, 69.1, 68.9)
+        val weights = values.mapIndexed { index, weight ->
+            val measuredAt = minOf(today.minusDays(7L - index).atTime(7, 30).atZone(zone), manualAt)
+            HealthSample(weight, measuredAt.toInstant(), "com.example.sample")
+        }
+        for ((language, directory) in languages) {
+            val strings = languageContext(context, language)
+            val sample = guideMessages.getValue(language)
+            val fixture = AppSettings(goal = "68", goalDate = today.plusDays(30), goalDirection = GoalDirection.LOSE,
+                language = language, weightUnit = WeightUnit.KG, personas = defaultPersonas(strings),
+                modelId = fixtureModel.slug, personaId = "friend", automaticGeneration = false,
+                consentControlsVersion = DATA_CONSENT_VERSION, consentShownVersion = DATA_CONSENT_VERSION)
+            settings.write(fixture)
+            val rows = listOf(
+                MeasurementRow(MeasureItem.GOAL, "68", "kg", ""),
+                MeasurementRow(MeasureItem.WEIGHT, "69.1", "kg", weights[6].measuredAt.atZone(zone).toOffsetDateTime().toString(), origin = "com.example.sample"),
+                MeasurementRow(MeasureItem.WEIGHT, "68.9", "kg", weights[7].measuredAt.atZone(zone).toOffsetDateTime().toString(), origin = "com.example.sample"),
+                MeasurementRow(MeasureItem.BODY_FAT, "22.5", "%", weights[7].measuredAt.atZone(zone).toOffsetDateTime().toString(), origin = "com.example.sample"),
+                // MeasurementTable localizes the canonical step unit via step_unit.
+                MeasurementRow(MeasureItem.STEPS, "6420", "歩",
+                    today.atStartOfDay(zone).toOffsetDateTime().toString() + " 〜 " + manualAt.toOffsetDateTime(),
+                    origin = "com.example.sample")
+            )
+            val store = AnswerStore(context)
+            store.deleteAll()
+            val messages = listOf(sample.companion, sample.numbers, sample.friend)
+            val personaIds = listOf(R.string.persona_companion, R.string.persona_numbers, R.string.persona_friend)
+            val kinds = listOf(GenerationKind.EVENING, GenerationKind.MORNING, GenerationKind.MANUAL)
+            val dates = listOf(eveningAt, morningAt, manualAt)
+            messages.forEachIndexed { index, message ->
+                assertEquals("$directory short $index", message.short, notificationShort(message.short, strings.getString(R.string.notification_fallback)))
+                store.save(SavedEncouragement(UUID.randomUUID().toString(), dates[index].toInstant(),
+                    message.short, message.full + "\n\n" + sample.caption, sample.caption, true,
+                    strings.getString(personaIds[index]), if (index == 2) rows else emptyList(), kinds[index]))
+            }
+
+            fun text(id: Int) = strings.getString(id)
+            fun capture(name: String) {
+                compose.waitForIdle()
+                val clock = DateTimeFormatter.ofPattern("HHmm", Locale.ROOT).format(ZonedDateTime.now(zone))
+                shellOutput("am broadcast -a com.android.systemui.demo -e command clock -e hhmm $clock")
+                instrumentation.waitForIdleSync()
+                android.os.SystemClock.sleep(650)
+                var captured = instrumentation.uiAutomation.takeScreenshot()
+                repeat(4) {
+                    if (captured == null) {
+                        android.os.SystemClock.sleep(500)
+                        captured = instrumentation.uiAutomation.takeScreenshot()
+                    }
+                }
+                val image = requireNotNull(captured) { "Screenshot unavailable: $directory/$name" }
+                assertEquals(1080, image.width)
+                assertEquals(1920, image.height)
+                val content = ContentValues().apply {
+                    put(MediaStore.Images.Media.DISPLAY_NAME, name)
+                    put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                    put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/hagemashi-store/$directory")
+                    put(MediaStore.Images.Media.IS_PENDING, 1)
+                }
+                val uri = requireNotNull(context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, content))
+                requireNotNull(context.contentResolver.openOutputStream(uri)).use {
+                    assertTrue(image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+                }
+                context.contentResolver.update(uri, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null)
+                image.recycle()
+            }
+
+            ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java)).use { scenario ->
+                waitForText(sample.friend.short)
+                waitForText(text(R.string.connect_chatgpt))
+                var ready = false
+                compose.waitUntil(30000) {
+                    scenario.onActivity {
+                        val app = ViewModelProvider(it)[AppViewModel::class.java]
+                        val connection = ViewModelProvider(it)[ConnectionViewModel::class.java]
+                        ready = app.settings?.language == language && !app.saving && !connection.ui.busy
+                    }
+                    ready
+                }
+                // Let the startup health refresh settle before substituting the fictional samples.
+                compose.waitForIdle()
+                android.os.SystemClock.sleep(1200)
+                scenario.onActivity {
+                    mockConnection(it)
+                    val app = ViewModelProvider(it)[AppViewModel::class.java]
+                    fixtureState(app, "weights", weights)
+                    fixtureState(app, "weight", weights.last())
+                    assertFalse(hasDataConsent(settings.read()))
+                }
+                waitForText(text(R.string.manual_create))
+                compose.onNodeWithContentDescription(text(R.string.home_graph_description)).assertExists()
+                capture("01-home.png")
+                click(text(R.string.read_full))
+                waitForText(sample.friend.full + "\n\n" + sample.caption)
+                capture("02-answer-detail.png")
+                click(text(R.string.app_back))
+                click(text(R.string.history_title))
+                waitForText(text(R.string.generated_persona).format(text(R.string.persona_numbers)))
+                capture("03-history.png")
+                click(text(R.string.app_back))
+                // The connection screenshot and subsequent setup screens reflect an unconnected
+                // account. The home screenshot alone uses the in-memory connected presentation.
+                scenario.onActivity {
+                    val connection = ViewModelProvider(it)[ConnectionViewModel::class.java]
+                    fixtureState(connection, "ui", ConnectionUi(busy = false, status = R.string.disconnected, savedConnection = SavedConnection.NONE))
+                }
+                compose.onNodeWithContentDescription(text(R.string.settings_title)).performClick()
+                click(text(R.string.persona_settings))
+                waitForText(text(R.string.persona_friend))
+                capture("04-personas.png")
+                click(text(R.string.app_back))
+
+                fun captureSetting(label: Int, visible: Int, name: String, back: Int = R.string.app_back) {
+                    click(text(label))
+                    waitForText(text(visible))
+                    capture(name)
+                    click(text(back))
+                }
+                captureSetting(R.string.chatgpt_settings, R.string.continue_chatgpt, "05-chatgpt.png")
+                click(text(R.string.health_settings))
+                waitForText(text(R.string.health_grant))
+                compose.waitUntil(30000) {
+                    compose.onAllNodesWithText(text(R.string.health_loading)).fetchSemanticsNodes().isEmpty()
+                }
+                capture("06-health-connect.png")
+                click(text(R.string.probe_back))
+                captureSetting(R.string.goal_settings, R.string.goal_input, "07-goal.png")
+                captureSetting(R.string.notification_settings_title, R.string.product_automatic_title, "08-notifications.png")
+                captureSetting(R.string.troubleshoot_title, R.string.setup_item_automatic, "09-troubleshooting.png")
+            }
         }
     }
 }

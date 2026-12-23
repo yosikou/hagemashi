@@ -2,7 +2,7 @@ name: Guide phone screenshots
 
 on:
   push:
-    branches: [docs/guide-screenshots]
+    branches: [docs/guide-screenshots, docs/guide-screenshots-6lang]
   workflow_dispatch:
 
 permissions:
@@ -11,7 +11,7 @@ permissions:
 jobs:
   capture:
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
@@ -40,7 +40,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: hagemashi-store-phone-screenshots
-          path: dist/store-phone/*.png
+          path: dist/store-phone/**/*.png
           if-no-files-found: warn
           retention-days: 14
       - name: Upload capture reports
