@@ -68,8 +68,11 @@ class StorePhoneScreenshotsTest {
     }
 
     private fun click(text: String) {
-        waitForText(text)
-        compose.onNode(hasText(text) and hasClickAction()).performScrollTo().performClick()
+        val enabledButton = hasText(text) and hasClickAction() and isEnabled()
+        compose.waitUntil(30000) {
+            compose.onAllNodes(enabledButton).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNode(enabledButton).performScrollTo().performClick()
     }
 
     private fun mockConnection(activity: MainActivity) {
@@ -92,6 +95,17 @@ class StorePhoneScreenshotsTest {
         ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java)).use { scenario ->
             waitForText(text(R.string.set_goal))
             compose.onNodeWithContentDescription(text(R.string.settings_title)).performClick()
+            waitForText(text(R.string.consent_later))
+            // The initial explanation is saved asynchronously before either consent button
+            // becomes usable. Wait for that write to finish before choosing "later".
+            var explanationSaved = false
+            compose.waitUntil(30000) {
+                scenario.onActivity {
+                    val app = ViewModelProvider(it)[AppViewModel::class.java]
+                    explanationSaved = app.settings?.consentShownVersion == DATA_CONSENT_VERSION && !app.saving
+                }
+                explanationSaved
+            }
             click(text(R.string.consent_later))
             click(text(R.string.health_settings))
             waitForText(text(R.string.health_grant))
