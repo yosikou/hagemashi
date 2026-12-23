@@ -64,6 +64,7 @@ class StorePhoneScreenshotsTest {
         fun capture(name:String) {
             compose.waitForIdle()
             instrumentation.waitForIdleSync()
+            android.os.SystemClock.sleep(650) // Let the emulator present the idle Compose frame.
             val image=requireNotNull(instrumentation.uiAutomation.takeScreenshot())
             assertEquals(1080,image.width);assertEquals(1920,image.height)
             // UTP uninstalls the target after instrumentation. Public Pictures survives that
@@ -102,7 +103,7 @@ class StorePhoneScreenshotsTest {
             capture("04-personas.png")
             compose.onNodeWithText(text(R.string.app_back)).performClick()
             fun captureSetting(label: Int, visible: Int, name: String, back: Int = R.string.app_back) {
-                compose.onNodeWithText(text(label)).performScrollTo().performClick()
+                compose.onNode(hasText(text(label)) and hasClickAction()).performScrollTo().performClick()
                 compose.waitUntil(15000) {
                     compose.onAllNodesWithText(text(visible)).fetchSemanticsNodes().isNotEmpty()
                 }
@@ -110,7 +111,7 @@ class StorePhoneScreenshotsTest {
                 compose.onNodeWithText(text(back)).performScrollTo().performClick()
             }
             captureSetting(R.string.chatgpt_settings, R.string.continue_chatgpt, "05-chatgpt.png")
-            captureSetting(R.string.health_settings, R.string.health_available, "06-health-connect.png", R.string.probe_back)
+            captureSetting(R.string.health_settings, R.string.health_grant, "06-health-connect.png", R.string.probe_back)
             captureSetting(R.string.goal_settings, R.string.goal_settings, "07-goal.png")
             captureSetting(R.string.notification_settings_title, R.string.product_automatic_title, "08-notifications.png")
             captureSetting(R.string.troubleshoot_title, R.string.setup_item_automatic, "09-troubleshooting.png")
