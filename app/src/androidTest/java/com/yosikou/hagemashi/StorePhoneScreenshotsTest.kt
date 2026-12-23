@@ -63,8 +63,27 @@ class StorePhoneScreenshotsTest {
         (field.get(owner) as MutableState<T>).value = value
     }
 
-    private fun waitForText(text: String) = compose.waitUntil(30000) {
-        compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+    private fun waitForText(text: String) {
+        try {
+            compose.waitUntil(30000) {
+                compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+            }
+        } catch (failure: ComposeTimeoutException) {
+            runCatching { compose.onRoot().printToLog("GuideCapture") }
+            throw AssertionError("Expected guide screen text: $text", failure)
+        }
+    }
+
+    private fun waitForSettings(scenario: ActivityScenario<MainActivity>, predicate: (AppSettings) -> Boolean) {
+        compose.waitUntil(30000) {
+            var ready = false
+            scenario.onActivity {
+                val app = ViewModelProvider(it)[AppViewModel::class.java]
+                ready = !app.saving && app.settings?.let(predicate) == true
+            }
+            ready
+        }
+        assertTrue(predicate(settings.read()))
     }
 
     private fun click(text: String) {
@@ -98,14 +117,7 @@ class StorePhoneScreenshotsTest {
             waitForText(text(R.string.consent_later))
             // The initial explanation is saved asynchronously before either consent button
             // becomes usable. Wait for that write to finish before choosing "later".
-            var explanationSaved = false
-            compose.waitUntil(30000) {
-                scenario.onActivity {
-                    val app = ViewModelProvider(it)[AppViewModel::class.java]
-                    explanationSaved = app.settings?.consentShownVersion == DATA_CONSENT_VERSION && !app.saving
-                }
-                explanationSaved
-            }
+            waitForSettings(scenario) { it.consentShownVersion == DATA_CONSENT_VERSION }
             click(text(R.string.consent_later))
             click(text(R.string.health_settings))
             waitForText(text(R.string.health_grant))
@@ -135,27 +147,46 @@ class StorePhoneScreenshotsTest {
             click(text(R.string.app_back))
             click(text(R.string.chatgpt_settings))
             waitForText(text(R.string.continue_chatgpt))
+            compose.waitUntil(30000) {
+                compose.onAllNodes(hasText(text(R.string.continue_chatgpt)) and isEnabled())
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
             compose.onNodeWithText(text(R.string.continue_chatgpt)).assertIsDisplayed()
             scenario.onActivity { mockConnection(it) }
             click(text(R.string.app_back))
             click(text(R.string.agent_settings))
             waitForText(text(R.string.manual_model).format(fixtureModel.name, fixtureModel.slug))
             compose.onNode(isSelectable()).performScrollTo().performClick()
-            compose.waitUntil(30000) { settings.read().modelId == fixtureModel.slug }
+            waitForSettings(scenario) { it.modelId == fixtureModel.slug }
             click(text(R.string.app_back))
             click(text(R.string.consent_title))
             click(text(R.string.consent_accept))
+            waitForSettings(scenario, ::hasDataConsent)
             click(text(R.string.goal_settings))
             click(text(R.string.goal_direction_lose))
             compose.onNode(hasSetTextAction()).performTextInput("68")
             click(text(R.string.save_settings))
-            compose.waitUntil(30000) { settings.read().goal == "68" }
+            waitForSettings(scenario) { it.goal == "68" }
             click(text(R.string.app_back))
             click(text(R.string.persona_settings))
             compose.onAllNodes(isSelectable())[2].performScrollTo().performClick()
-            compose.waitUntil(30000) { settings.read().personaId == "companion" }
+            waitForSettings(scenario) { it.personaId == "companion" }
             click(text(R.string.app_back))
+            waitForText(text(R.string.goal_settings))
             click(text(R.string.app_back))
+            compose.waitUntil(30000) {
+                compose.onAllNodesWithContentDescription(text(R.string.settings_title)).fetchSemanticsNodes().isNotEmpty()
+            }
+            scenario.onActivity {
+                val app = ViewModelProvider(it)[AppViewModel::class.java]
+                val connection = ViewModelProvider(it)[ConnectionViewModel::class.java]
+                val cfg = requireNotNull(app.settings)
+                assertEquals("68", cfg.goal)
+                assertEquals(fixtureModel.slug, cfg.modelId)
+                assertTrue(hasDataConsent(cfg))
+                assertTrue("Offline connection fixture was lost", aiReady(connection.ui, cfg))
+                assertFalse(aiModelUnavailable(connection.ui, cfg))
+            }
             waitForText(text(R.string.manual_create))
             compose.onNodeWithText(text(R.string.manual_create)).assertIsEnabled()
             assertTrue(hasDataConsent(settings.read()))
