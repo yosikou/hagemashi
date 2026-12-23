@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
 import androidx.compose.runtime.MutableState
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.health.connect.client.HealthConnectClient
@@ -88,10 +89,18 @@ class StorePhoneScreenshotsTest {
 
     private fun click(text: String) {
         val enabledButton = hasText(text) and hasClickAction() and isEnabled()
-        compose.waitUntil(30000) {
-            compose.onAllNodes(enabledButton).fetchSemanticsNodes().isNotEmpty()
+        try {
+            compose.waitUntil(30000) {
+                compose.onAllNodes(enabledButton).fetchSemanticsNodes().isNotEmpty()
+            }
+            // Invoke the displayed control's Compose action after scrolling to it.
+            // Coordinate taps can hit a different control while asynchronous content moves.
+            compose.onNode(enabledButton).performScrollTo()
+                .performSemanticsAction(SemanticsActions.OnClick) { assertTrue(it()) }
+        } catch (failure: ComposeTimeoutException) {
+            runCatching { compose.onRoot().printToLog("GuideCapture") }
+            throw AssertionError("Expected enabled guide button: $text", failure)
         }
-        compose.onNode(enabledButton).performScrollTo().performClick()
     }
 
     private fun mockConnection(activity: MainActivity) {
@@ -135,7 +144,16 @@ class StorePhoneScreenshotsTest {
             assertTrue(granted.contains(weight))
             assertFalse(granted.containsAll(healthReadPermissions.values))
             click(text(R.string.health_refresh))
+            compose.waitUntil(30000) {
+                var ready = false
+                scenario.onActivity {
+                    val health = ViewModelProvider(it)[HealthConnectViewModel::class.java]
+                    ready = !health.ui.busy && health.ui.snapshot != null
+                }
+                ready
+            }
             click(text(R.string.probe_back))
+            waitForText(text(R.string.goal_settings))
             click(text(R.string.troubleshoot_title))
             waitForText(text(R.string.setup_item_health))
             val healthRow = hasAnySibling(hasText(text(R.string.setup_item_health)))
@@ -156,7 +174,8 @@ class StorePhoneScreenshotsTest {
             click(text(R.string.app_back))
             click(text(R.string.agent_settings))
             waitForText(text(R.string.manual_model).format(fixtureModel.name, fixtureModel.slug))
-            compose.onNode(isSelectable()).performScrollTo().performClick()
+            compose.onNode(isSelectable() and isEnabled()).performScrollTo()
+                .performSemanticsAction(SemanticsActions.OnClick) { assertTrue(it()) }
             waitForSettings(scenario) { it.modelId == fixtureModel.slug }
             click(text(R.string.app_back))
             click(text(R.string.consent_title))
@@ -169,7 +188,8 @@ class StorePhoneScreenshotsTest {
             waitForSettings(scenario) { it.goal == "68" }
             click(text(R.string.app_back))
             click(text(R.string.persona_settings))
-            compose.onAllNodes(isSelectable())[2].performScrollTo().performClick()
+            compose.onAllNodes(isSelectable() and isEnabled())[2].performScrollTo()
+                .performSemanticsAction(SemanticsActions.OnClick) { assertTrue(it()) }
             waitForSettings(scenario) { it.personaId == "companion" }
             click(text(R.string.app_back))
             waitForText(text(R.string.goal_settings))
