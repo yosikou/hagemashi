@@ -101,18 +101,18 @@ class StorePhoneScreenshotsTest {
             compose.onNodeWithText(text(R.string.persona_friend)).assertIsDisplayed()
             capture("04-personas.png")
             compose.onNodeWithText(text(R.string.app_back)).performClick()
-            fun captureSetting(label: Int, visible: Int, name: String) {
+            fun captureSetting(label: Int, visible: Int, name: String, back: Int = R.string.app_back) {
                 compose.onNodeWithText(text(label)).performScrollTo().performClick()
                 compose.waitUntil(15000) {
                     compose.onAllNodesWithText(text(visible)).fetchSemanticsNodes().isNotEmpty()
                 }
                 capture(name)
-                compose.onNodeWithText(text(R.string.app_back)).performClick()
+                compose.onNodeWithText(text(back)).performScrollTo().performClick()
             }
             captureSetting(R.string.chatgpt_settings, R.string.continue_chatgpt, "05-chatgpt.png")
-            captureSetting(R.string.health_settings, R.string.health_settings, "06-health-connect.png")
+            captureSetting(R.string.health_settings, R.string.health_available, "06-health-connect.png", R.string.probe_back)
             captureSetting(R.string.goal_settings, R.string.goal_settings, "07-goal.png")
-            captureSetting(R.string.notification_settings_title, R.string.notification_settings_title, "08-notifications.png")
+            captureSetting(R.string.notification_settings_title, R.string.product_automatic_title, "08-notifications.png")
             captureSetting(R.string.troubleshoot_title, R.string.setup_item_automatic, "09-troubleshooting.png")
         }
     }
