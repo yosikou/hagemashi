@@ -153,6 +153,7 @@ CIで配布するAPKは所有者が登録するActions Secretの同じ診断署�
 
 - 2026-11-17に[Google Play公式の対象API要件](https://support.google.com/googleplay/android-developer/answer/11926878)を確認し、一般Androidの新規提出・更新に必要なtarget36を採用。compile36と既存ツールチェーンは維持し、[Android16の挙動変更](https://developer.android.com/about/versions/16/behavior-changes-16)を別途実機で確認します。releaseはR8／リソース縮小を有効化せず、6言語を保持するためAABの言語分割も無効にします。
 
+- Google Mobile Ads SDKが間接的に要求する `androidx.fragment:fragment` 1.1.0は古いため、依存制約で1.8.9にする（2026-12-24、releaseビルドのエミュレーター（API 36）でテスト広告の表示を確認）。
 - 広告有効ビルドで `com.google.android.gms:play-services-ads:25.5.0` を固定。[Google公式導入要件](https://developers.google.com/admob/android/quick-start)と[リリースノート](https://developers.google.com/admob/android/rel-notes)でminSdk24以上・compileSdk35以上を確認し、既存のminSdk26・compileSdk36を維持します。開発ビルドはGoogleデモIDを使います。公開向けの本番IDはrelease限定で明示選択します。UMP4.0.0は[公式要件API21以上](https://developers.google.com/admob/android/privacy)を確認し、既存minSdk26で使用します。ツールチェーンを更新せず、診断版のLintとAPKビルドをCIで検証します。
 
 - [Health Connect導入要件](https://developer.android.com/health-and-fitness/health-connect/get-started)と1.1.0のAAR metadataによりcompileSdk36／AGP8.9.1以上が必要。AGP8.10は[API36まで対応](https://developer.android.com/build/releases/agp-8-10-0-release-notes)するため、既存AGP等を上げずcompileSdkだけ更新しました。クローズドテスト提出に向けtargetSdk36へ変更し、minSdk26は維持しています。Health Connectの実利用はAPI28以上と端末の提供状況に依存します。

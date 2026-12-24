@@ -39,8 +39,9 @@ android {
     }
     buildTypes {
         getByName("release") {
-            // Preserve verified reflection, JSON and component behavior; no R8/resource shrink change.
-            isMinifyEnabled = false
+            // Play requires optimized, obfuscated DEX. Resources stay unshrunk; the R8 map is embedded in the AAB.
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             isShrinkResources = false
         }
         create("diagnostic") {
@@ -125,7 +126,7 @@ androidComponents {
             outputDir.set(layout.buildDirectory.dir("generated/ad-config/${variant.name}"))
             buildInfo.set(groovy.json.JsonOutput.toJson(mapOf("sourceCommit" to sourceCommit,
                 "versionCode" to releaseVersionCode, "versionName" to releaseVersionName,
-                "targetSdk" to 36, "minSdk" to 26, "minifyEnabled" to false, "shrinkResources" to false, "languageSplitsEnabled" to false)))
+                "targetSdk" to 36, "minSdk" to 26, "minifyEnabled" to (variant.buildType == "release"), "shrinkResources" to false, "languageSplitsEnabled" to false)))
             mode.set(selectedMode)
             appId.set(if(selectedMode == "production") liveAppId else if(selectedMode == "test") demoAppId else "")
             bannerId.set(if(selectedMode == "production") liveBannerId else if(selectedMode == "test") demoBannerId else "")
@@ -144,6 +145,10 @@ dependencies {
     listOf("debug", "diagnostic", "release").filter { it != "release" || releaseAds != "off" }.forEach { variant ->
         add("${variant}Implementation", "com.google.android.gms:play-services-ads:25.5.0")
         add("${variant}Implementation", "com.google.android.ump:user-messaging-platform:4.0.0")
+    }
+    constraints {
+        // play-services-basement still requests 1.1.0, which Google Play reports as outdated.
+        implementation("androidx.fragment:fragment:1.8.9")
     }
     implementation("androidx.health.connect:connect-client:1.1.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
