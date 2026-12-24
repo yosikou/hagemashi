@@ -8,6 +8,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -53,6 +54,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var health: HealthConnectViewModel
     private var healthPrivacy by mutableStateOf(false)
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         ReservationDiagnostics.record(this,ReservationEvent.APP_OPEN)
         backup = ViewModelProvider(this)[BackupViewModel::class.java]
@@ -96,6 +98,7 @@ class MainActivity : ComponentActivity() {
             androidx.compose.runtime.CompositionLocalProvider(LocalWeightUnit provides (app.settings?.weightUnit ?: WeightUnit.KG)) {
             AdvertisingPrivacyHost {
             HagemashiTheme(app.settings?.theme ?: AppTheme.SOFT) {
+                SystemBarAppearance()
                 Surface(modifier = Modifier.fillMaxSize()) {
                     val selectedDetail = detailId
                     if (selectedDetail != null) AnswerDetailScreen(selectedDetail, details) { closeDetail() }

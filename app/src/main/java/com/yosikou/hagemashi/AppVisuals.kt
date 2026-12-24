@@ -1,5 +1,10 @@
 package com.yosikou.hagemashi
 
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -60,6 +65,19 @@ internal fun themeIsDark(theme: AppTheme, systemDark: Boolean): Boolean = theme 
     ), content = content)
     }
 }
+/** Matches system bar icons to the app theme, which can be dark while the device is in light mode. */
+@Composable internal fun SystemBarAppearance() {
+    val activity = androidx.activity.compose.LocalActivity.current as? ComponentActivity ?: return
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    LaunchedEffect(activity, dark) {
+        activity.enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT) { dark },
+            // Same translucent scrims as the library defaults, used behind three-button navigation.
+            navigationBarStyle = SystemBarStyle.auto(android.graphics.Color.argb(0xe6, 0xFF, 0xFF, 0xFF),
+                android.graphics.Color.argb(0x80, 0x1b, 0x1b, 0x1b)) { dark })
+    }
+}
+
 internal fun cardRadius(theme: AppTheme) = if (theme == AppTheme.STOIC) 14.dp else 22.dp
 
 @Composable internal fun SectionCard(onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {

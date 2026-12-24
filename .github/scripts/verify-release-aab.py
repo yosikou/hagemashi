@@ -58,12 +58,13 @@ def verify(args):
     with zipfile.ZipFile(path) as z:
         if z.testzip() is not None:
             raise ValueError("Corrupt ZIP entry")
-        for required in ("BundleConfig.pb", "base/manifest/AndroidManifest.xml", "base/resources.pb", "base/dex/classes.dex"):
+        for required in ("BundleConfig.pb", "base/manifest/AndroidManifest.xml", "base/resources.pb", "base/dex/classes.dex",
+                         "BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map"):
             if required not in z.namelist():
                 raise ValueError("Incomplete bundle structure")
         info = json.loads(z.read("base/assets/build-info.json"))
         if info != {"sourceCommit": args.commit, "versionCode": args.version_code, "versionName": args.version_name,
-                    "targetSdk": 36, "minSdk": 26, "minifyEnabled": False, "shrinkResources": False, "languageSplitsEnabled": False}:
+                    "targetSdk": 36, "minSdk": 26, "minifyEnabled": True, "shrinkResources": False, "languageSplitsEnabled": False}:
             raise ValueError("Build metadata mismatch")
         dex = b"".join(z.read(n) for n in z.namelist() if n.startswith("base/dex/") and n.endswith(".dex"))
         for name in ("MainActivity", "ConnectionRepository", "HealthConnectSource", "ScheduledGenerationService",
